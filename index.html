@@ -1297,7 +1297,10 @@ function vCeDash() {
 
 // ------------------------------------------------------------------ practice set-up
 let CEC = null;
-function ceDefault() { return { mode: "full", subj: "", topic: "", subs: {}, count: 20, timed: false, minutes: 30, neg: 0, explain: "now", weakBy: "q", att: "wrong" }; }
+// number of questions: a preset, "all", or a custom number you type
+function ceWant(C, n) { if (C.count === "all") return n; if (C.count === "custom") return Math.max(1, Math.min(1000, Math.round(+C.custom) || 20)); return C.count; }
+function ceAvailTxt(n, want) { return n ? `${n.toLocaleString()} question${n > 1 ? "s" : ""} available. ${want < n ? `The quiz will use ${want}.` : want > n ? `You asked for ${want}; the quiz will use all ${n}.` : ""}` : "No questions match these choices."; }
+function ceDefault() { return { mode: "full", subj: "", topic: "", subs: {}, count: 20, custom: "", timed: false, minutes: 30, neg: 0, explain: "now", weakBy: "q", att: "wrong" }; }
 function ceModeTxt(m) { return ({ full: "Full bank", subj: "One subject", mixed: "Mixed / exam set", weak: "Weak areas", att: "Previously attempted" })[m]; }
 function vCePractice() {
   if (!CEC) CEC = ceDefault(); if (arg && arg.mode) { CEC.mode = arg.mode; if (arg.subj) CEC.subj = arg.subj; arg = null; }
@@ -1320,14 +1323,14 @@ function vCePractice() {
   } else if (C.mode === "att") {
     body = `<div class="k">Which questions</div>${seg("att", [["wrong", "Answered incorrectly"], ["unsure", "Marked unsure / confusing"], ["all", "All attempted"], ["marked", "Marked for review"], ["never", "Never answered"]])}`;
   }
-  const want = C.count === "all" ? n : C.count;
+  const want = ceWant(C, n);
   return `<h1>Practice</h1><p class="sub">Questions and answer options are shuffled every time. Questions you have seen least recently come first.</p>
   <section class="block"><div class="row" style="margin-bottom:16px">${["full", "subj", "mixed", "weak", "att"].map(m => `<button class="chip ${C.mode === m ? "on" : ""}" onclick="CEC.mode='${m}';render()">${ceModeTxt(m)}</button>`).join("")}</div>
   <div class="cfg">${body}
-    <div class="k">Number of questions</div>${seg("count", [[10, "10"], [20, "20"], [50, "50"], [100, "100"], ["all", "All"]])}
+    <div class="k">Number of questions</div><div class="row">${seg("count", [[10, "10"], [20, "20"], [50, "50"], [100, "100"], ["all", "All"], ["custom", "Custom"]])}${C.count === "custom" ? `<input id="cecustom" type="number" min="1" max="1000" inputmode="numeric" placeholder="e.g. 35" value="${esc(String(C.custom || ""))}" style="width:110px" aria-label="Custom number of questions" oninput="CEC.custom=this.value;const n=cePool(CEC).length,e=document.getElementById('ceavail');if(e)e.textContent=ceAvailTxt(n,ceWant(CEC,n))">` : ""}</div>
     <div class="k">Show answers</div>${seg("explain", [["now", "After each question"], ["end", "At the end"]])}
   </div>
-  <p class="muted" style="margin:18px 0 0" id="ceavail">${n ? `${n.toLocaleString()} question${n > 1 ? "s" : ""} available. ${want < n ? `The quiz will use ${want}.` : ""}` : "No questions match these choices."}</p>
+  <p class="muted" style="margin:18px 0 0" id="ceavail">${ceAvailTxt(n, want)}</p>
   <div class="row" style="margin-top:14px"><button class="btn pri" ${n ? "" : "disabled"} onclick="ceStart()">Start ${Math.min(want, n) || ""} questions</button></div></section>`;
 }
 function cePool(C = CEC) {
@@ -1348,7 +1351,7 @@ function cePick(qs, n, balance) {
   return shuffle(out);
 }
 function ceStart() {
-  const C = CEC, qs = cePool(C), n = C.count === "all" ? qs.length : Math.min(C.count, qs.length);
+  const C = CEC, qs = cePool(C), n = Math.min(ceWant(C, qs.length), qs.length);
   const label = C.mode === "subj" ? ceSubjLabel(C.subj) + (C.topic ? " – " + C.topic : "") : C.mode === "weak" && C.weakBy === "s" ? "Weak subject: " + ceSubjLabel(C.subj) : ceModeTxt(C.mode);
   ceBegin({ label, explain: C.mode === "mixed" && C.timed ? "end" : C.explain, time: C.mode === "mixed" && C.timed ? C.minutes : 0, neg: C.mode === "mixed" ? C.neg : 0, mode: C.mode }, cePick(qs, n, C.mode === "mixed"));
 }
