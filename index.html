@@ -2539,9 +2539,10 @@ function kDash(all) {
     ${improved.length || recentQ.length ? `<h3>Recently improved</h3><div class="kc-chips">${[...improved, ...recentQ.filter(x => !improved.includes(x))].slice(0, 14).map(x => kChip(x.f)).join("")}</div>` : ""}
     ${risk.length ? `<h3>At risk of being forgotten</h3><div class="kc-chips">${risk.map(x => kChip(x.f)).join("")}</div>` : ""}</section>`;
 }
-function kSet(k, v) { KR.ui[k] = v; if (k !== "limit") KR.ui.limit = 150; krSave(); render(); }
+function kSet(k, v) { KR.ui[k] = v; delete KR.ui.limit; krSave(); render(); }
 function vCloud() {
   const u = KR.ui, list = kList({ mode: u.mode || "all", bank: u.bank || "", subj: u.subj || "", q: u.q || "" }), all = u.q || u.mode && u.mode !== "all" || u.bank || u.subj ? kList({}) : list;
+  setTimeout(() => kmMount(list), 0);
   const modes = [["all", "All knowledge"], ["weak", "Weak"], ["unseen", "Unseen"], ["mastered", "Mastered"], ["past", "Past questions"], ["recall", "Recall due"], ["gap", "Recognise ≠ recall"]];
   return `<h1>Knowledge Cloud</h1><p class="sub">Bottom-up recall: start from an answer, remember what it means, then reveal it and follow the connections. Bubble size = how often a fact is asked (more for past-exam and weak facts); colour = your mastery of its questions.</p>
   <section class="block kc-top">
@@ -2550,12 +2551,15 @@ function vCloud() {
       <select onchange="kSet('subj',this.value)"><option value="">All subjects</option>${kSubjOpts()}</select>
       <button class="btn pri" onclick="kRandom()">Random recall</button></div>
     <div class="ms-tabs" style="margin:10px 0 4px">${modes.map(([k, l]) => `<button class="${(u.mode || "all") === k ? "on" : ""}" onclick="kSet('mode','${k}')">${l}</button>`).join("")}</div>
-    <div class="ms-legend kc-leg">${KORDER.map(k => `<span><i style="background:${MCOL[k]}"></i>${MSTL[k]}</span>`).join("")}<span><sup>★</sup> past exam</span><span><i class="kc-rd" style="background:#5fb07a;position:static;display:inline-block"></i> free-recall rating</span></div>
-    <div class="faint" style="margin:6px 0">${msN(list.length)} fact${list.length === 1 ? "" : "s"}${list.length > (u.limit || 150) ? ` · showing the ${msN(u.limit || 150)} most important` : ""}</div>
-    ${kCloud(list, u.limit || 150)}
-    ${list.length > (u.limit || 150) ? `<div style="text-align:center;margin-top:10px"><button class="btn" onclick="kSet('limit',${(u.limit || 150) + 150})">Show 150 more</button></div>` : ""}</section>
+    <div class="ms-legend kc-leg">${KORDER.map(k => `<span><i style="background:${MCOL[k]}"></i>${MSTL[k]}</span>`).join("")}<span><i class="km-past"></i> past exam</span><span><i class="kc-rd" style="background:#5fb07a;position:static;display:inline-block"></i> recall rating</span></div>
+    ${list.length ? `<div id="km-wrap" class="km-wrap" style="margin-top:10px"><canvas aria-label="Knowledge map: ${list.length} facts grouped by subject" role="img"></canvas>
+      <div class="km-count">${msN(list.length)} fact${list.length === 1 ? "" : "s"} · ${new Set(list.map(x => x.f.main)).size} subjects</div>
+      <div class="km-ctl"><button title="Zoom in" aria-label="Zoom in" onclick="kmZoom(1.6)">+</button><button title="Zoom out" aria-label="Zoom out" onclick="kmZoom(1/1.6)">−</button><button title="Show everything" aria-label="Show everything" onclick="kmFit(true)">⤢</button></div>
+      <div id="km-tip" class="km-tip" hidden></div><div class="km-hint">Scroll or pinch to zoom · drag to move · click a subject to zoom in · click a fact to recall it</div></div>`
+      : `<div class="empty" style="margin-top:10px">No facts match. Try another mode, subject or search.</div>`}</section>
   ${kDash(all)}`;
 }
+
 let KCUR = null;
 function kRandom() { const u = KR.ui, l = kList({ mode: u.mode || "all", bank: u.bank || "", subj: u.subj || "", q: u.q || "" }); if (!l.length) { toast("No facts in this view."); return; }
   const w = l.slice(0, 600), x = w[Math.floor(Math.random() * w.length)]; kOpen(x.f.key, true); }
@@ -2617,6 +2621,176 @@ function krMerge(X) { if (!X || !X.r) return; for (const [k, h] of Object.entrie
   .kc-st{cursor:pointer;text-align:left;font:inherit}.kc-st:hover{border-color:var(--accent-2)}
   @media (prefers-reduced-motion:reduce){.kc-b{transition:none}.kc-wait i{animation:none}}
   @media (max-width:640px){.kc-xl{font-size:21px}.kc-l{font-size:17px}.kc-fact{font-size:26px}.kc-grade{grid-template-columns:1fr 1fr}.kc-b{min-height:32px}}`;
+  const el = document.createElement("style"); el.textContent = css; document.head.appendChild(el);
+})();
+
+// ================================================================== KNOWLEDGE MAP (canvas: every fact at once, packed by subject)
+// Circle packing (front-chain, as in d3.packSiblings) inside each subject, then the subject clusters packed together.
+// Drawn on a canvas so ten thousand facts stay smooth; zoom/pan with wheel, drag, pinch or the buttons.
+function kmPlace(b, a, c) {
+  const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+  if (d2) { let a2 = a.r + c.r; a2 *= a2; let b2 = b.r + c.r; b2 *= b2;
+    if (a2 > b2) { const x = (d2 + b2 - a2) / (2 * d2), y = Math.sqrt(Math.max(0, b2 / d2 - x * x)); c.x = b.x - x * dx - y * dy; c.y = b.y - x * dy + y * dx; }
+    else { const x = (d2 + a2 - b2) / (2 * d2), y = Math.sqrt(Math.max(0, a2 / d2 - x * x)); c.x = a.x + x * dx - y * dy; c.y = a.y + x * dy + y * dx; } }
+  else { c.x = a.x + c.r; c.y = a.y; }
+}
+function kmHit(a, b) { const dr = a.r + b.r - 1e-6, dx = b.x - a.x, dy = b.y - a.y; return dr > 0 && dr * dr > dx * dx + dy * dy; }
+function kmScore(n) { const a = n._, b = n.next._, ab = a.r + b.r, dx = (a.x * b.r + b.x * a.r) / ab, dy = (a.y * b.r + b.y * a.r) / ab; return dx * dx + dy * dy; }
+function kmPack(cs) {   // positions circles {r} around the origin, returns the enclosing radius
+  const n = cs.length; if (!n) return 0;
+  let a = cs[0], b, c; a.x = 0; a.y = 0; if (n === 1) return a.r;
+  b = cs[1]; a.x = -b.r; b.x = a.r; b.y = 0;
+  if (n > 2) {
+    kmPlace(b, a, c = cs[2]);
+    const N = o => ({ _: o, next: null, previous: null });
+    a = N(a); b = N(b); c = N(c); a.next = c.previous = b; b.next = a.previous = c; c.next = b.previous = a;
+    pack: for (let i = 3; i < n; ++i) {
+      kmPlace(a._, b._, c = cs[i]); c = N(c);
+      let j = b.next, k = a.previous, sj = b._.r, sk = a._.r;
+      do {
+        if (sj <= sk) { if (kmHit(j._, c._)) { b = j; a.next = b; b.previous = a; --i; continue pack; } sj += j._.r; j = j.next; }
+        else { if (kmHit(k._, c._)) { a = k; a.next = b; b.previous = a; --i; continue pack; } sk += k._.r; k = k.previous; }
+      } while (j !== k.next);
+      c.previous = a; c.next = b; a.next = b.previous = b = c;
+      let aa = kmScore(a); while ((c = c.next) !== b) { const ca = kmScore(c); if (ca < aa) { a = c; aa = ca; } }
+      b = a.next;
+    }
+  }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const o of cs) { x0 = Math.min(x0, o.x - o.r); x1 = Math.max(x1, o.x + o.r); y0 = Math.min(y0, o.y - o.r); y1 = Math.max(y1, o.y + o.r); }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; let R = 0;
+  for (const o of cs) { o.x -= cx; o.y -= cy; R = Math.max(R, Math.hypot(o.x, o.y) + o.r); }
+  return R;
+}
+const kmLab = k => { const [m, s] = k.split(":"); return m === "gk" ? subjLabel(s) : ceSubjLabel(s); };
+const kmRad = (f, s) => (2.2 + 3.6 * Math.sqrt(f.qs.length)) * (f.past ? 1.12 : 1) * (s.status === "Weak" ? 1.12 : 1);
+function kmLayout(list) {
+  const G = new Map();
+  for (const x of list) { const g = x.f.main; let o = G.get(g); if (!o) G.set(g, o = { key: g, label: kmLab(g), mod: g.split(":")[0], kids: [] }); o.kids.push({ f: x.f, s: x.s, r: kmRad(x.f, x.s) }); }
+  const groups = [...G.values()];
+  for (const g of groups) { g.kids.sort((a, b) => b.r - a.r); g.r = kmPack(g.kids) + 6; g.n = g.kids.length;
+    const c = Object.fromEntries(KORDER.map(k => [k, 0])); for (const k of g.kids) c[k.s.status]++; g.cnt = c; }
+  groups.sort((a, b) => b.r - a.r); const R = kmPack(groups);
+  const nodes = []; for (const g of groups) for (const k of g.kids) { k.x += g.x; k.y += g.y; k.g = g; nodes.push(k); }
+  return { groups, nodes, R };
+}
+const KM = { L: null, key: "", tx: 0, ty: 0, k: 1, hover: null, anim: null, dpr: 1, w: 0, h: 0 };
+const kmInk = st => (st === "New" || st === "Learning") ? "#1d2a3f" : "#fff";
+function kmMount(list) {
+  const wrap = document.getElementById("km-wrap"); if (!wrap) return;
+  const key = JSON.stringify([KR.ui.mode, KR.ui.bank, KR.ui.subj, KR.ui.q, list.length]);
+  const fresh = KM.key !== key; KM.L = kmLayout(list); KM.key = key;   // layout always rebuilt (colours change after answers/ratings); view kept for the same filter
+  const cv = wrap.querySelector("canvas"); KM.cv = cv; KM.ctx = cv.getContext("2d");
+  const size = () => { const r = wrap.getBoundingClientRect(); KM.dpr = window.devicePixelRatio || 1; KM.w = r.width; KM.h = r.height;
+    cv.width = Math.round(r.width * KM.dpr); cv.height = Math.round(r.height * KM.dpr); cv.style.width = r.width + "px"; cv.style.height = r.height + "px"; };
+  size();
+  if (fresh || !KM.k) kmFit(false);
+  if (KM.ro) KM.ro.disconnect(); KM.ro = new ResizeObserver(() => { const w = KM.w; size(); if (Math.abs(w - KM.w) > 1) kmFit(false); kmDraw(); }); KM.ro.observe(wrap);
+  kmBind(cv); kmDraw();
+  if (fresh && !matchMedia("(prefers-reduced-motion: reduce)").matches) { const k1 = KM.k; KM.k = k1 * 0.82; KM.tx = KM.w / 2 - (KM.w / 2 - KM.tx) * 0.82; KM.ty = KM.h / 2 - (KM.h / 2 - KM.ty) * 0.82; kmTo(KM.w / 2 - (KM.w / 2 - KM.tx) / 0.82, KM.h / 2 - (KM.h / 2 - KM.ty) / 0.82, k1, 650); }
+}
+function kmFit(anim, g) {   // fit the whole map, or one subject cluster
+  const L = KM.L; if (!L) return; const R = g ? g.r : L.R || 1, cx = g ? g.x : 0, cy = g ? g.y : 0;
+  const k = Math.min(KM.w, KM.h) / (2 * R) * (g ? 0.92 : 0.96), tx = KM.w / 2 - cx * k, ty = KM.h / 2 - cy * k;
+  if (anim) kmTo(tx, ty, k, 450); else { KM.tx = tx; KM.ty = ty; KM.k = k; }
+}
+function kmTo(tx, ty, k, ms) {
+  const s = { tx: KM.tx, ty: KM.ty, k: KM.k }, t0 = performance.now();
+  cancelAnimationFrame(KM.anim);
+  const step = now => { const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+    KM.k = s.k + (k - s.k) * e; KM.tx = s.tx + (tx - s.tx) * e; KM.ty = s.ty + (ty - s.ty) * e; kmDraw(e); if (p < 1) KM.anim = requestAnimationFrame(step); };
+  KM.anim = requestAnimationFrame(step);
+}
+function kmZoom(f, sx, sy) { sx = sx == null ? KM.w / 2 : sx; sy = sy == null ? KM.h / 2 : sy;
+  const L = KM.L, kmin = Math.min(KM.w, KM.h) / (2 * (L.R || 1)) * 0.5, k = Math.max(kmin, Math.min(60, KM.k * f));
+  KM.tx = sx - (sx - KM.tx) * (k / KM.k); KM.ty = sy - (sy - KM.ty) * (k / KM.k); KM.k = k; kmDraw(); }
+function kmFitText(ctx, t, maxW) { if (ctx.measureText(t).width <= maxW) return t; let lo = 0, hi = t.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(t.slice(0, m) + "…").width <= maxW) lo = m; else hi = m - 1; } return lo ? t.slice(0, lo) + "…" : ""; }
+function kmDraw(fade) {
+  const { ctx, L, k, tx, ty, dpr, w, h } = KM; if (!ctx || !L) return;
+  const alpha = fade == null ? 1 : Math.min(1, 0.25 + fade);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); ctx.globalAlpha = alpha;
+  const S = (x, y) => [x * k + tx, y * k + ty], vis = (x, y, r) => x + r > 0 && x - r < w && y + r > 0 && y - r < h;
+  // subject clusters
+  for (const g of L.groups) { const [x, y] = S(g.x, g.y), r = g.r * k; if (!vis(x, y, r)) continue;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = g.mod === "gk" ? "rgba(36,64,120,.045)" : "rgba(10,110,110,.05)"; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = g === (KM.hover && KM.hover.g) ? "rgba(36,64,120,.35)" : "rgba(36,64,120,.12)"; ctx.stroke(); }
+  // facts
+  for (const n of L.nodes) { const [x, y] = S(n.x, n.y), r = n.r * k; if (!vis(x, y, r)) continue;
+    const col = MCOL[n.s.status];
+    if (r < 1.2) { ctx.fillStyle = col; ctx.fillRect(x - 1, y - 1, 2, 2); continue; }
+    ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, r - (r > 4 ? 0.6 : 0)), 0, 7); ctx.fillStyle = col; ctx.fill();
+    if (n.f.past && r > 3) { ctx.lineWidth = Math.max(1, Math.min(2.2, r * 0.07)); ctx.strokeStyle = "rgba(201,162,39,.85)"; ctx.stroke(); }
+    if (n === KM.hover) { ctx.lineWidth = 2.5; ctx.strokeStyle = "#111"; ctx.stroke(); }
+    const rc = n.s.rc.st; if (rc !== "none" && r > 6) { ctx.beginPath(); ctx.arc(x + r * 0.62, y - r * 0.62, Math.max(2.5, r * 0.16), 0, 7); ctx.fillStyle = KRC[rc][1]; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "#fff"; ctx.stroke(); }
+    if (r >= 15) { const fs = Math.min(26, Math.max(9, r * 0.34)); ctx.font = `${r > 34 ? 600 : 500} ${fs}px system-ui, "Noto Sans Devanagari", sans-serif`;
+      ctx.fillStyle = kmInk(n.s.status); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const words = n.f.label, maxW = r * 1.7, t1 = kmFitText(ctx, words, maxW);
+      if (t1 === words || r < 30) ctx.fillText(t1, x, y);
+      else { // two lines for big bubbles
+        const sp = words.lastIndexOf(" ", Math.floor(words.length / 2) + 6), a = sp > 0 ? words.slice(0, sp) : words, b = sp > 0 ? words.slice(sp + 1) : "";
+        ctx.fillText(kmFitText(ctx, a, maxW), x, y - fs * 0.58); ctx.fillText(kmFitText(ctx, b, maxW), x, y + fs * 0.58); } } }
+  // subject names: centred when zoomed out, on the cluster's rim when zoomed in; one label card with the count under the name
+  for (const g of L.groups) { const [x, y] = S(g.x, g.y), r = g.r * k; if (!vis(x, y, r) || r < 22) continue;
+    const big = r > 170, fs = big ? 15 : Math.max(r < 34 ? 9.5 : 11, Math.min(16, r / 7)), two = !big && r > 70, fs2 = Math.max(10, fs - 3);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `700 ${fs}px system-ui, "Noto Sans Devanagari", sans-serif`; const t = kmFitText(ctx, g.label, r * 1.8); let tw = ctx.measureText(t).width;
+    const pm = g.cnt.Mastered / g.n, sub = `${msN(g.n)} facts${pm ? " · " + msP(pm) + " mastered" : ""}`;
+    if (two) { ctx.font = `500 ${fs2}px system-ui, sans-serif`; tw = Math.max(tw, ctx.measureText(sub).width); }
+    const hh = two ? fs * 1.25 + fs2 * 1.35 + 6 : fs * 1.7, ly = big ? y - r + 16 : y, top = ly - (two ? hh / 2 : fs * 0.85);
+    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - tw / 2 - 8, top, tw + 16, hh, 9) : ctx.rect(x - tw / 2 - 8, top, tw + 16, hh); ctx.fill();
+    ctx.font = `700 ${fs}px system-ui, "Noto Sans Devanagari", sans-serif`; ctx.fillStyle = g.mod === "gk" ? "#203a6b" : "#0a5e5e";
+    ctx.fillText(t, x, two ? top + 3 + fs * 0.62 : ly);
+    if (two) { ctx.font = `500 ${fs2}px system-ui, sans-serif`; ctx.fillStyle = "#4a5466"; ctx.fillText(sub, x, top + 3 + fs * 1.25 + fs2 * 0.6); } }
+  ctx.globalAlpha = 1;
+}
+function kmPick(sx, sy) {
+  const L = KM.L, x = (sx - KM.tx) / KM.k, y = (sy - KM.ty) / KM.k;
+  for (const g of L.groups) { if (Math.hypot(x - g.x, y - g.y) > g.r) continue;
+    for (const n of g.kids) { const dx = x - n.x, dy = y - n.y, rr = Math.max(n.r, 6 / KM.k); if (dx * dx + dy * dy <= rr * rr) return { n, g }; }
+    return { g }; }
+  return {};
+}
+function kmTip(n, sx, sy, g) { const t = document.getElementById("km-tip"); if (!t) return; if (!n && !g) { t.hidden = true; return; }
+  if (!n) { const c = g.cnt; t.innerHTML = `<b>${esc(g.label)}</b><span>${msN(g.n)} facts · ${g.mod === "gk" ? "General Knowledge" : "Computer Engineer"}</span><span class="km-bar">${KORDER.map(k => c[k] ? `<i style="flex:${c[k]};background:${MCOL[k]}" title="${MSTL[k]}"></i>` : "").join("")}</span><span class="faint">${KORDER.filter(k => c[k]).map(k => `${MSTL[k]} ${msN(c[k])}`).join(" · ")}</span><span class="faint">Click to zoom in</span>`; }
+  else { const s = n.s; t.innerHTML = `<b>${esc(n.f.label)}</b><span>${n.f.qs.length} question${n.f.qs.length > 1 ? "s" : ""} · ${esc(MSTL[s.status])}${n.f.past ? " · ★ past exam" : ""}${s.due && s.att ? " · revision due" : ""}</span><span class="faint">${esc(n.g.label)}${s.rc.st !== "none" ? " · " + KRC[s.rc.st][0] : ""}</span>`; }
+  t.hidden = false; const tw = t.offsetWidth, th = t.offsetHeight; t.style.left = Math.max(4, Math.min(KM.w - tw - 4, sx + 14)) + "px"; t.style.top = Math.max(4, sy - th - 12 < 0 ? sy + 18 : sy - th - 12) + "px"; }
+function kmBind(cv) {
+  if (cv._kmb) return; cv._kmb = 1; const P = new Map(); let drag = null, pinch = null, moved = 0;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener("wheel", e => { e.preventDefault(); const [x, y] = pos(e); kmZoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), x, y); }, { passive: false });
+  cv.addEventListener("pointerdown", e => { try { cv.setPointerCapture(e.pointerId); } catch (_) { } P.set(e.pointerId, pos(e)); moved = 0; cancelAnimationFrame(KM.anim);
+    if (P.size === 1) drag = { p: pos(e), tx: KM.tx, ty: KM.ty }; else if (P.size === 2) { const [a, b] = [...P.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: KM.k }; drag = null; } });
+  cv.addEventListener("pointermove", e => { const p = pos(e);
+    if (P.has(e.pointerId)) P.set(e.pointerId, p);
+    if (pinch && P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); kmZoom(pinch.k * d / pinch.d / KM.k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); moved = 99; return; }
+    if (drag) { const dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy)); if (moved > 4) { KM.tx = drag.tx + dx; KM.ty = drag.ty + dy; kmTip(null); kmDraw(); cv.style.cursor = "grabbing"; return; } }
+    if (e.pointerType === "mouse") { const h = kmPick(p[0], p[1]); const n = h.n || null; cv.style.cursor = n ? "pointer" : h.g ? "zoom-in" : "grab";
+      if (n !== KM.hover || (h.g && KM.hoverG !== h.g)) { KM.hover = n; KM.hoverG = h.g; kmDraw(); } kmTip(n, p[0], p[1], h.g && h.g.r * KM.k < 260 ? h.g : null); } });
+  const up = e => { const p = pos(e); P.delete(e.pointerId); if (P.size < 2) pinch = null;
+    if (drag && moved <= 4 && !P.size) { const h = kmPick(p[0], p[1]);
+      kmTip(null);
+      const zoomedOut = h.g && h.g.r * KM.k < Math.min(KM.w, KM.h) * 0.32;
+      if (h.n && !zoomedOut && h.n.r * KM.k >= 7) kOpen(h.n.f.key);
+      else if (h.g && (zoomedOut || !h.n)) kmFit(true, h.g);
+      else if (h.n) kmZoom(2.2, p[0], p[1]); }
+    if (!P.size) { drag = null; cv.style.cursor = "grab"; } };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("pointerleave", () => { if (KM.hover) { KM.hover = null; kmDraw(); } kmTip(null); });
+  cv.addEventListener("touchend", e => e.preventDefault(), { passive: false });   // no synthetic click after a tap (it would close the fact panel that just opened)
+  cv.addEventListener("dblclick", e => { const [x, y] = pos(e); kmZoom(2, x, y); });
+}
+(function kmCSS() {
+  const css = `.km-wrap{position:relative;height:min(78vh,820px);min-height:420px;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 45%,#ffffff 0%,#f3f6fb 70%,#e9eef6 100%);border:1px solid var(--line);touch-action:none;user-select:none}
+  .km-wrap canvas{display:block;cursor:grab}.km-ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+  .km-ctl button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.94);font:600 18px system-ui;cursor:pointer;color:#203a6b;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .km-ctl button:hover{background:#fff;border-color:#8fb0e6}.km-ctl button:focus-visible{outline:2px solid #203a6b}
+  .km-tip{position:absolute;pointer-events:none;background:rgba(20,28,44,.94);color:#fff;padding:8px 10px;border-radius:9px;font-size:13px;max-width:280px;display:flex;flex-direction:column;gap:2px;z-index:2}
+  .km-tip b{font-size:15px;overflow-wrap:anywhere}.km-bar{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:3px 0;min-width:180px}.km-bar i{display:block}.km-tip .faint{color:#b9c3d6}
+  .km-hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:#5a6475;background:rgba(255,255,255,.85);padding:4px 8px;border-radius:8px;pointer-events:none}
+  .km-count{position:absolute;left:12px;top:10px;font-size:13px;color:#203a6b;background:rgba(255,255,255,.9);padding:5px 10px;border-radius:9px;pointer-events:none;font-weight:600}
+  .kc-leg .km-past{display:inline-block;width:12px;height:12px;border-radius:50%;border:2.5px solid #c9a227;background:#cfd6e3;vertical-align:-2px}
+  @media (max-width:640px){.km-wrap{height:auto;min-height:0;aspect-ratio:1/1.12}.km-hint{display:none}}`;
   const el = document.createElement("style"); el.textContent = css; document.head.appendChild(el);
 })();
 
