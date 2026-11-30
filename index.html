@@ -1034,6 +1034,7 @@ function vSettings() {
     ${fld("Mastery: correct in a row", "masteryStreak", 2, 20)}${fld("Mastery: on different days", "masteryDays", 1, 20)}${fld("Mastery: one correct after a gap of (days)", "masteryGap", 1, 90)}
     ${fld("Answers needed before rating a category", "minAttemptsForRating", 3, 100)}${fld("Avoid repeating questions answered within (hours)", "recentHours", 0, 168)}
   </div></section>
+  ${typeof vqSettings === "function" ? vqSettings() : ""}
   ${PUBLIC ? "" : `<section class="block"><h2>Sample questions</h2><label class="row"><input type="checkbox" class="cb" ${S.showSample ? "checked" : ""} onchange="P.settings.showSample=this.checked;saveP();render()"> Include the 38 bundled sample questions</label></section>`}`;
 }
 function dl(name, text, type = "application/json") { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
@@ -1043,6 +1044,7 @@ function exportAll() { const now = Date.now(), out = { format: "psc-progress-all
   if (typeof H !== "undefined" && H) out.habit = H;
   if (typeof MS !== "undefined" && MS) out.mastery = MS;
   if (typeof KR !== "undefined" && KR) out.recall = KR;
+  if (typeof VQ !== "undefined" && VQ && Object.keys(VQ.items).length) out.vq = { items: VQ.items };
   dl(`psc_progress_all_${dayKey(now)}.json`, JSON.stringify(out)); toast("All progress downloaded (both modules)"); render(); }
 const exportProgress = exportAll;
 function gkMerge(X) { if (!X || !X.q || !X.log) return -1;
@@ -1054,7 +1056,7 @@ function gkMerge(X) { if (!X || !X.q || !X.log) return -1;
   Object.assign(P.reports, X.reports || {}); ntMerge("gk", X.notes); lsMerge("gk", X.ls); saveP(); return add; }
 function importAll(file) { if (!file) return; file.text().then(t => { let X; try { X = JSON.parse(t); } catch (e) { toast("Not a valid JSON file."); return; }
   let gk = -1, ce = false;
-  if (X.format === "psc-progress-all") { gk = gkMerge(X.gk); if (X.ce && typeof ceMerge === "function") ce = ceMerge(X.ce); if (X.habit && typeof hMerge === "function") hMerge(X.habit); if (X.mastery && typeof msMerge === "function") msMerge(X.mastery); if (X.recall && typeof krMerge === "function") krMerge(X.recall); }
+  if (X.format === "psc-progress-all") { gk = gkMerge(X.gk); if (X.ce && typeof ceMerge === "function") ce = ceMerge(X.ce); if (X.habit && typeof hMerge === "function") hMerge(X.habit); if (X.mastery && typeof msMerge === "function") msMerge(X.mastery); if (X.recall && typeof krMerge === "function") krMerge(X.recall); if (X.vq && typeof vqMerge === "function") vqMerge(X.vq.items); }
   else if (X.module === "computer_engineer") { if (typeof ceMerge === "function") ce = ceMerge(X); }
   else gk = gkMerge(X);
   if (gk < 0 && !ce) { toast("That isn't a progress file from this app."); return; }
@@ -2376,7 +2378,7 @@ function lsBar(mod, id, hint) {   // status picker for one question; hint = "rig
   const sug = !cur && hint ? (hint === "right" ? "confident" : "dontknow") : null;
   return `<div class="ls-bar" id="lsb-${k}" onclick="event.stopPropagation()"><span class="ls-q">${cur ? "Your status:" : "How well do you know this question?"}</span>
     ${LSK.map(s => `<button class="ls-btn ls-${s} ${cur === s ? "on" : ""} ${sug === s ? "sug" : ""}" aria-pressed="${cur === s}" onclick="lsPick('${mod}','${id}','${s}')">${s === "confident" ? "✓" : s === "revise" ? "↻" : "✗"} ${LS[s]}</button>`).join("")}
-    ${cur && o && o.u ? `<span class="faint ls-when">set ${ago(o.u)}</span>` : ""}</div>`;
+    ${cur && o && o.u ? `<span class="faint ls-when">set ${ago(o.u)}</span>` : ""}${typeof vqBtn === "function" ? vqBtn(mod, id) : ""}</div>`;
 }
 function lsPick(mod, id, st) { const src = route || ""; lsSet(mod, id, lsGet(mod, id) === st ? null : st, src);
   document.querySelectorAll(`#lsb-${mod}-${String(id).replace(/[^\w-]/g, "_")}`).forEach(el => { el.outerHTML = lsBar(mod, id); });
@@ -2385,6 +2387,8 @@ function lsPick(mod, id, st) { const src = route || ""; lsSet(mod, id, lsGet(mod
   toast(lsGet(mod, id) ? "Marked: " + LS[lsGet(mod, id)] : "Status cleared"); }
 function lsTag(mod, id) { const s = lsGet(mod, id); return s ? `<span class="tag ls-tag" data-lstag="${mod}:${id}" style="background:${LSCOL[s]}22;color:${s === "revise" ? "#8a5a00" : LSCOL[s]};border:1px solid ${LSCOL[s]}55">${s === "confident" ? "✓" : s === "revise" ? "↻" : "✗"} ${LS[s]}</span>` : `<span data-lstag="${mod}:${id}"></span>`; }
 (function lsCSS() { const el = document.createElement("style"); el.textContent = `
+  .vq-btn{margin-left:auto;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer;color:inherit}
+  .vq-btn.on{background:#fff4d6;border-color:#e0b14a;color:#7a5200;font-weight:600}
   .ls-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
   .ls-q{font-size:13px;color:var(--muted);margin-right:4px}.ls-when{font-size:12px;margin-left:auto}
   .ls-btn{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 11px;font:inherit;font-size:14px;cursor:pointer;color:#334}
@@ -3052,6 +3056,70 @@ function vNotes() {
   @media (max-width:640px){.nt-ta{min-height:140px}}`;
   const el = document.createElement("style"); el.textContent = css; document.head.appendChild(el);
 })();
+
+// ---------------------------------------------------------------- Creator tools: mark questions for video
+// Off by default (visitors never see it). When switched on in Progress & settings, every question's status bar gets a
+// "🎬 Add to video queue" button. Marks live in localStorage "psc-vq:v1", are included in "Download all progress",
+// and are sent to the Quiz Video Studio on this computer (http://127.0.0.1:8790) whenever it is running.
+// Marking never changes answers, mastery, or any published/used state — those are kept by the studio, per format.
+const VQK = "psc-vq:v1";
+let VQ = (() => { try { return Object.assign({ on: false, url: "http://127.0.0.1:8790", items: {}, sync: null }, JSON.parse(localStorage.getItem(VQK) || "{}")); } catch (e) { return { on: false, url: "http://127.0.0.1:8790", items: {}, sync: null }; } })();
+function vqSave() { try { localStorage.setItem(VQK, JSON.stringify(VQ)); } catch (e) { } }
+function vqMarked(id) { const x = VQ.items[id]; return !!(x && !x.rm); }
+function vqCount() { return Object.values(VQ.items).filter(x => !x.rm).length; }
+function vqBtn(mod, id) {
+  if (!VQ.on) return "";
+  const on = vqMarked(id);
+  return `<button class="vq-btn ${on ? "on" : ""}" data-vq="${esc(id)}" onclick="event.stopPropagation();vqToggle('${mod}','${id}')" title="${on ? "Remove from the video queue" : "Add to the Quiz Video Studio's video queue"}">${on ? "🎬 In video queue · remove" : "🎬 Add to video queue"}</button>`;
+}
+function vqToggle(mod, id) {
+  const t = Date.now(), cur = VQ.items[id];
+  VQ.items[id] = vqMarked(id) ? Object.assign({}, cur, { u: t, rm: t }) : { mod, at: t, u: t };
+  vqSave();
+  document.querySelectorAll(`[data-vq="${CSS.escape(id)}"]`).forEach(el => { el.outerHTML = vqBtn(mod, id); });
+  toast(vqMarked(id) ? "Added to the video queue" : "Removed from the video queue");
+  vqSync(true);
+}
+let VQ_BUSY = null;
+async function vqSync(quiet) {   // one request at a time; a change made meanwhile is sent right after
+  if (!VQ.on) return;
+  if (VQ_BUSY) { VQ_BUSY.again = true; return; }
+  VQ_BUSY = { again: false };
+  try { await vqSyncOnce(quiet) || (await new Promise(r => setTimeout(r, 1200)), await vqSyncOnce(quiet)); }
+  finally { const again = VQ_BUSY.again; VQ_BUSY = null; if (again) vqSync(true); }
+}
+async function vqSyncOnce(quiet) {
+  try {
+    const r = await fetch(VQ.url.replace(/\/$/, "") + "/api/vqueue/sync", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ items: VQ.items }) });
+    const d = await r.json(); if (!d.ok) throw new Error(d.error || "sync failed");
+    vqMerge(d.items); VQ.sync = { at: Date.now(), ok: true }; vqSave();   // merge, never replace: a click made during the request must survive
+    if (!quiet) toast(`Video queue synced with the studio (${vqCount()} marked)`);
+    const el = document.getElementById("vq-status"); if (el) el.innerHTML = vqStatus();
+    return true;
+  } catch (e) {
+    VQ.sync = { at: Date.now(), ok: false }; vqSave();
+    if (!quiet) toast("The Quiz Video Studio isn't reachable — marks are kept here and will sync when it is running.");
+    const el = document.getElementById("vq-status"); if (el) el.innerHTML = vqStatus();
+    return false;
+  }
+}
+function vqStatus() {
+  const s = VQ.sync;
+  return `${vqCount()} questions marked · ${s ? (s.ok ? `synced with the studio ${ago(s.at)}` : `studio not reachable (last try ${ago(s.at)}) — marks are kept in this browser`) : "not synced yet"}`;
+}
+function vqMerge(items) {   // from a progress file
+  for (const [id, it] of Object.entries(items || {})) { const c = VQ.items[id]; if (!c || (it.u || 0) > (c.u || 0)) VQ.items[id] = it; }
+  // anything newer here than on the studio is sent again on the next sync
+  vqSave();
+}
+function vqSettings() {
+  return `<section class="block"><h2>Creator tools</h2>
+    <label class="row"><input type="checkbox" class="cb" ${VQ.on ? "checked" : ""} onchange="VQ.on=this.checked;vqSave();render();if(VQ.on)vqSync()"> Show <b>🎬 Add to video queue</b> on questions (for making quiz videos in the Quiz Video Studio)</label>
+    ${VQ.on ? `<p class="faint" id="vq-status">${vqStatus()}</p>
+    <div class="row"><button class="btn" onclick="vqSync()">Sync now</button><label class="faint" style="display:flex;gap:6px;align-items:center">Studio address <input type="text" value="${esc(VQ.url)}" style="width:210px" onchange="VQ.url=this.value.trim()||'http://127.0.0.1:8790';vqSave()"></label></div>
+    <p class="faint">Marks are sent to the studio automatically while it is running on this computer (your browser may ask once to allow access to local network devices — allow it). They are also saved in “Download all progress”, which the studio can load in its Video queue tab.</p>` : ""}</section>`;
+}
+if (VQ.on) setTimeout(() => vqSync(true), 1500);
 
 render();
 </script>
