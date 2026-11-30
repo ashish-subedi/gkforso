@@ -423,7 +423,8 @@ function gstats(qs) {
   let attempted = 0, att = 0, cor = 0, wrong = 0, weak = 0, strong = 0, due = 0, mastered = 0; const now = Date.now();
   for (const q of qs) { const s = P.q[q.id]; if (s && s.a) { attempted++; att += s.c + s.w; cor += s.c; wrong += s.w;
     const st = statusOf(q.id); if (st === "Weak") weak++; if (st === "Provisional" || st === "Mastered") strong++; if (st === "Mastered") mastered++; if (gkDue(q.id) <= now) due++; } }
-  return { total: qs.length, attempted, never: qs.length - attempted, att, cor, wrong, acc: att ? cor / att : null, cov: qs.length ? attempted / qs.length : 0, weak, strong, due, mastered };
+  const seenN = qs.filter(q => (P.q[q.id] && P.q[q.id].a) || (P.ls && P.ls[q.id])).length;
+  return { total: qs.length, attempted, never: qs.length - seenN, att, cor, wrong, acc: att ? cor / att : null, cov: qs.length ? attempted / qs.length : 0, weak, strong, due, mastered };
 }
 function rating(g) {
   if (g.att < P.settings.minAttemptsForRating) return { label: "Not enough data", cls: "" };
@@ -691,7 +692,7 @@ function vSession() {
     const lab = q.type === "true_false" ? (idx ? "✕" : "✓") : "ABCDEF"[idx];
     return `<button class="${cls}" ${showFb ? "disabled" : ""} onclick="pick('${k}')"><span class="k">${lab}</span><span>${esc(o.text)}</span></button>`;
   }).join("");
-  const fb = showFb ? `<div class="fb ${it.chosen === q.answer_key ? "good" : "wrong"}"><div class="h" style="color:${it.chosen === q.answer_key ? "var(--ok)" : "var(--bad)"}">${it.chosen === q.answer_key ? "Correct" : "Not quite"}</div><div>Answer: <b>${esc(ansText(q))}</b></div>${q.explanation ? `<div class="xl-lab">Explanation</div><div class="muted">${esc(q.explanation)}</div>` : ""}</div>${ntBox("gk", q.id)}` : (!S.deadline ? ntPeek("gk", q.id) : "");
+  const fb = showFb ? `<div class="fb ${it.chosen === q.answer_key ? "good" : "wrong"}"><div class="h" style="color:${it.chosen === q.answer_key ? "var(--ok)" : "var(--bad)"}">${it.chosen === q.answer_key ? "Correct" : "Not quite"}</div><div>Answer: <b>${esc(ansText(q))}</b></div>${q.explanation ? `<div class="xl-lab">Explanation</div><div class="muted">${esc(q.explanation)}</div>` : ""}</div>${lsBar("gk", q.id, it.chosen === q.answer_key ? "right" : "wrong")}${ntBox("gk", q.id)}` : (!S.deadline ? ntPeek("gk", q.id) : "");
   const pal = S.items.map((x, j) => { let c = ""; if (now && x.locked) c = x.chosen === QMAP.get(x.id).answer_key ? "cr" : "wr"; else if (x.chosen) c = "ans";
     return `<button class="${c} ${j === S.i ? "cur" : ""} ${x.review ? "rev" : ""}" onclick="jump(${j})" aria-label="Question ${j + 1}">${j + 1}</button>`; }).join("");
   afterRender = startTick;
@@ -699,7 +700,7 @@ function vSession() {
   <div class="qtop"><span class="ctx">${esc(S.cfg.label)}</span><span class="pos">· Question ${S.i + 1} of ${n}</span><span style="flex:1"></span><span class="qtimer" id="timer" style="${S.deadline ? "" : "display:none"}"></span><button class="btn sm ghost" onclick="exitQuiz()">Exit</button></div>
   <div class="qprog"><i style="width:${Math.round(100 * answered / n)}%"></i></div>
   <div class="qcard">
-  <div class="spread" style="margin-bottom:8px"><div class="qno">Question ${S.i + 1}</div><div class="qmeta" style="margin:0">${ntTag("gk", q.id)}<span class="tag">${esc(topicLabel(q.primary_category))}</span>${it.review ? `<span class="tag warn">Marked for review</span>` : ""}</div></div>
+  <div class="spread" style="margin-bottom:8px"><div class="qno">Question ${S.i + 1}</div><div class="qmeta" style="margin:0">${lsTag("gk", q.id)}${ntTag("gk", q.id)}<span class="tag">${esc(topicLabel(q.primary_category))}</span>${it.review ? `<span class="tag warn">Marked for review</span>` : ""}</div></div>
   ${qExtras(q, true)}
   <div class="qtext">${esc(q.question)}</div>${qOriginal(q, showFb)}
   <div class="opts" role="radiogroup">${opts}</div>${q.auto_options ? `<div class="faint" style="margin-top:8px">Printed as a question &amp; answer — the other options are answers to other questions in your bank.</div>` : ""}${fb}
@@ -778,7 +779,7 @@ function vResults() {
     return `<div class="it" onclick="showQ('${id}')"><div style="font-size:18px"><b>${j}.</b> ${esc(q.question)}</div>
     <div style="margin-top:6px">${r === 1 ? `<span class="tag ok">Correct</span>` : r === 0 ? `<span class="tag bad">Incorrect</span>` : `<span class="tag">Unattempted</span>`} ${rv ? `<span class="tag warn">Marked</span>` : ""}
     ${ch && r !== 1 ? ` Your answer: <b>${esc(optText(q, ch))}</b> ·` : ""} Correct: <b>${esc(ansText(q))}</b></div>
-    ${q.explanation ? `<div class="muted" style="margin-top:4px;font-size:16px">${esc(q.explanation)}</div>` : ""}<div style="margin-top:2px">${prevOf(id)}</div>${ntBox("gk", id)}</div>`; }).join("") || `<div class="empty">Nothing in this filter.</div>`}</div></section>`;
+    ${q.explanation ? `<div class="muted" style="margin-top:4px;font-size:16px">${esc(q.explanation)}</div>` : ""}<div style="margin-top:2px">${prevOf(id)}</div>${lsBar("gk", id)}${ntBox("gk", id)}</div>`; }).join("") || `<div class="empty">Nothing in this filter.</div>`}</div></section>`;
 }
 function retryIds(ids) { startQuiz({ label: "Retry incorrect", count: ids.length, explain: "now", negative: 0, time: 0, mode: "incorrect" }, ids.map(i => QMAP.get(i)).filter(Boolean)); }
 
@@ -831,7 +832,7 @@ function filterBank(qs) {
 }
 function bankRow(q) { const s = P.q[q.id];
   return `<div class="it" onclick="showQ('${q.id}')"><div style="font-size:17px">${esc(q.question)}</div><div class="row" style="gap:8px;margin-top:4px"><span class="faint">→ <b style="color:var(--ink)">${esc(ansText(q) || "—")}</b></span>
-  ${ntTag("gk", q.id)}<span class="tag">${esc(topicLabel(q.primary_category))}</span><span class="tag">${statusOf(q.id)}${s && s.a ? " · " + pct(s.c, s.c + s.w) + "%" : ""}</span>${isGenerated(q) ? `<span class="tag">generated</span>` : ""}${(q.review_flags || []).length ? `<span class="tag warn">review</span>` : ""}${q.is_sample ? `<span class="tag">sample</span>` : ""}</div></div>`; }
+  ${lsTag("gk", q.id)}${ntTag("gk", q.id)}<span class="tag">${esc(topicLabel(q.primary_category))}</span><span class="tag">${statusOf(q.id)}${s && s.a ? " · " + pct(s.c, s.c + s.w) + "%" : ""}</span>${isGenerated(q) ? `<span class="tag">generated</span>` : ""}${(q.review_flags || []).length ? `<span class="tag warn">review</span>` : ""}${q.is_sample ? `<span class="tag">sample</span>` : ""}</div></div>`; }
 function practiseRes() { const qs = filterBank(pool()).filter(isMCQ); startQuiz({ label: "Question Bank selection", count: Math.min(qs.length, 50), explain: "now", negative: 0, time: 0, mode: "random" }, smartPick(qs, 50)); }
 
 // ------------------------------------------------------------------ QUESTION DETAIL
@@ -847,7 +848,7 @@ function showQ(id) {
   <div style="margin-top:12px">${qExtras(q, false)}</div><div class="qtext" style="margin:12px 0 18px">${esc(q.question)}</div>${qOriginal(q)}
   ${(q.options || []).length ? `<div class="opts" style="gap:8px">${q.options.map(o => `<div class="opt ${o.key === q.answer_key ? "ok" : ""}" style="cursor:default;font-size:17px;padding:11px 14px"><span class="k">${esc(o.key)}</span><span>${esc(o.text)}</span></div>`).join("")}</div>` : `<div class="fb">Answer: <b>${esc(q.answer_text)}</b></div>`}
   ${q.explanation ? `<div class="xl-lab" style="margin-top:14px">Explanation</div><p class="muted" style="margin-top:2px">${esc(q.explanation)}</p>` : ""}
-  ${ntBox("gk", id)}
+  ${lsBar("gk", id)}${ntBox("gk", id)}
   <div class="row" style="margin-top:12px">${v.status === "verified" ? `<span class="tag ok">Verified</span>` : v.status === "disputed" ? `<span class="tag bad">Disputed</span>` : `<span class="tag">Source answer</span>`}${isGenerated(q) ? `<span class="tag">Generated from a fact</span>` : `<span class="tag acc">Published question</span>`}${q.difficulty ? `<span class="tag">${q.difficulty}</span>` : ""}${(q.review_flags || []).map(f => `<span class="tag warn">${esc(f.replace(/_/g, " "))}</span>`).join("")}</div>
   <div class="row" style="margin-top:10px"><button class="btn sm" onclick="toggleMark('${q.id}')">${P.marks[q.id] ? "★ Marked for revision — unmark" : "☆ Mark for revision"}</button>${q.auto_options ? `<span class="faint">Quiz options are built from other answers; the answer above is the one printed in the source.</span>` : ""}</div>
   ${v.note || v.source ? `<p class="faint" style="margin-top:8px">${esc(v.source || "")}${v.note ? " — " + esc(v.note) : ""}</p>` : ""}
@@ -1050,7 +1051,7 @@ function gkMerge(X) { if (!X || !X.q || !X.log) return -1;
   for (const [id, s] of Object.entries(X.q)) { const m = P.q[id]; if (!m || (s.la || 0) > (m.la || 0)) P.q[id] = s; }
   for (const [id, m] of Object.entries(X.mistakes || {})) { const c = P.mistakes[id]; if (!c || m.last > c.last) P.mistakes[id] = { ...m, cause: m.cause || (c && c.cause) || "" }; }
   const sid = new Set(P.sessions.map(s => s.id)); for (const s of X.sessions || []) if (!sid.has(s.id)) P.sessions.push(s); P.sessions.sort((a, b) => a.ts - b.ts);
-  Object.assign(P.reports, X.reports || {}); ntMerge("gk", X.notes); saveP(); return add; }
+  Object.assign(P.reports, X.reports || {}); ntMerge("gk", X.notes); lsMerge("gk", X.ls); saveP(); return add; }
 function importAll(file) { if (!file) return; file.text().then(t => { let X; try { X = JSON.parse(t); } catch (e) { toast("Not a valid JSON file."); return; }
   let gk = -1, ce = false;
   if (X.format === "psc-progress-all") { gk = gkMerge(X.gk); if (X.ce && typeof ceMerge === "function") ce = ceMerge(X.ce); if (X.habit && typeof hMerge === "function") hMerge(X.habit); if (X.mastery && typeof msMerge === "function") msMerge(X.mastery); if (X.recall && typeof krMerge === "function") krMerge(X.recall); }
@@ -1088,7 +1089,7 @@ const CE_BLOCK = ["needs_answer_review", "needs_text_review", "missing_answer"];
 const ceNorm = s => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}_\s]/gu, " ").replace(/\s+/g, " ").trim();
 const ceFP = (q, opts) => ceNorm(q) + " || " + opts.map(ceNorm).sort().join(" | ");
 let CP, CE_WARN = "";
-function ceBlank() { return { v: 1, q: {}, log: [], sessions: [], marks: {}, imported: [], notes: {}, settings: {} }; }
+function ceBlank() { return { v: 1, q: {}, log: [], sessions: [], marks: {}, imported: [], notes: {}, ls: {}, settings: {} }; }
 function ceLoad() {
   try { const r = localStorage.getItem(CE_KEY); CP = r ? JSON.parse(r) : ceBlank(); }
   catch (e) { CP = ceBlank(); CE_WARN = "Browser storage is unavailable here, so Computer Engineer progress will be lost when you close this page. Download your progress file."; }
@@ -1128,7 +1129,7 @@ function ceQueues() {
   const now = Date.now(), cut = now - 14 * DAY, Q = { due: [], weak: [], incorrect: [], forget: [], fresh: [], never: [] };
   const ri = (CEB.imports || []).filter(i => Date.parse(i.date || "") >= cut), recent = new Set([...ri.map(i => i.import_id), ...ri.map(i => i.file)].filter(Boolean));
   for (const q of CEQ) { if (!ceOK(q)) continue; const s = CP.q[q.id];
-    if (!s || !s.a) Q.never.push(q); else {
+    if (!s || !s.a) { if (!lsGet("ce", q.id)) Q.never.push(q); } else {
       if (ceDue(q.id) <= now) Q.due.push(q);
       if (s.w >= 2 && ceStatus(q.id) === "Weak") Q.weak.push(q);
       if (s.w > 0) Q.incorrect.push(q);
@@ -1334,7 +1335,7 @@ function cePool(C = CEC) {
   if (C.mode === "subj") qs = C.subj ? qs.filter(q => q.subject === C.subj && (!C.topic || (q.topic || "General") === C.topic)) : [];
   if (C.mode === "mixed") { const on = Object.keys(C.subs).filter(k => C.subs[k]); if (on.length) qs = qs.filter(q => on.includes(q.subject)); }
   if (C.mode === "weak") qs = C.weakBy === "s" ? (C.subj ? qs.filter(q => q.subject === C.subj) : []) : qs.filter(q => ceStatus(q.id) === "Weak");
-  if (C.mode === "att") qs = qs.filter(q => { const s = CP.q[q.id]; return C.att === "never" ? !(s && s.a) : C.att === "marked" ? !!CP.marks[q.id] : s && s.a && (C.att === "all" || (C.att === "wrong" ? s.w > 0 : s.un > 0)); });
+  if (C.mode === "att") qs = qs.filter(q => { const s = CP.q[q.id]; return C.att === "never" ? !(s && s.a) && !lsGet("ce", q.id) : C.att === "marked" ? !!CP.marks[q.id] : s && s.a && (C.att === "all" || (C.att === "wrong" ? s.w > 0 : s.un > 0)); });
   return qs;
 }
 // least-recently-seen first; unseen in random order; balance subjects for mixed sets
@@ -1382,7 +1383,7 @@ function ceNotes(q, chosen) {
   if (q.hint) h += `<div class="nsec"><div class="nh">Book hint</div><div class="muted">${ceTxt(q.hint)}</div></div>`;
   if (N.key_doubt) h += `<div class="banner" style="margin:12px 0 0">${ceTxt(N.key_doubt)}</div>`;
   if (!h) h = `<div class="faint">Study notes for this question have not been written yet.</div>`;
-  return `<div class="notes">${h}</div>${ntBox("ce", q.id)}`;
+  return `<div class="notes">${h}</div>${lsBar("ce", q.id, chosen ? (chosen === q.answer_key ? "right" : "wrong") : null)}${ntBox("ce", q.id)}`;
 }
 function ceOrig(q, open) {
   if (!q.snapshot) return "";
@@ -1403,7 +1404,7 @@ function vCeSession() {
   <div class="qtop"><span class="ctx">${esc(S.cfg.label)}</span><span class="pos">· Question ${S.i + 1} of ${n}</span><span style="flex:1"></span><span class="qtimer" id="cetimer" style="${S.deadline ? "" : "display:none"}"></span><button class="btn sm ghost" onclick="ceExit()">Exit</button></div>
   <div class="qprog"><i style="width:${Math.round(100 * answered / n)}%"></i></div>
   <div class="qcard">
-    <div class="spread" style="margin-bottom:8px"><div class="qno">Question ${S.i + 1}</div><div class="qmeta" style="margin:0">${ntTag("ce", q.id)}${cePastTag(q)}<span class="tag">${esc(ceSubjLabel(q.subject))}</span>${q.topic ? `<span class="tag">${esc(q.topic)}</span>` : ""}${q.local ? `<span class="tag warn">Imported on this device</span>` : ""}${it.review ? `<span class="tag warn">Marked for review</span>` : ""}</div></div>
+    <div class="spread" style="margin-bottom:8px"><div class="qno">Question ${S.i + 1}</div><div class="qmeta" style="margin:0">${lsTag("ce", q.id)}${ntTag("ce", q.id)}${cePastTag(q)}<span class="tag">${esc(ceSubjLabel(q.subject))}</span>${q.topic ? `<span class="tag">${esc(q.topic)}</span>` : ""}${q.local ? `<span class="tag warn">Imported on this device</span>` : ""}${it.review ? `<span class="tag warn">Marked for review</span>` : ""}</div></div>
     <div class="qtext">${ceTxt(q.question)}</div>${ceOrig(q, (q.flags || []).includes("ocr_text") && fb)}
     <div class="opts" role="radiogroup">${opts}</div>
     ${!fb && !S.deadline ? ntPeek("ce", q.id) : ""}${!fb ? `<label class="row faint" style="margin-top:12px"><input type="checkbox" class="cb" ${it.unsure ? "checked" : ""} onchange="ceCur().unsure=this.checked"> I'm not sure about this one</label>` : ""}
@@ -1454,7 +1455,7 @@ function vCeResults() {
   <section class="block"><div class="spread"><h2 style="margin:0">Review answers</h2><div class="seg">${[["all", "All"], ["wrong", "Incorrect"], ["skip", "Skipped"], ["unsure", "Unsure"]].map(([k, l]) => `<button class="${CERF === k ? "on" : ""}" onclick="CERF='${k}';render()">${l}</button>`).join("")}</div></div>
   <div class="list" style="margin-top:10px">${list.map(it => { const q = CEMAP.get(it.id), ok = it.chosen === q.answer_key;
     return `<div class="it" onclick="ceShow('${q.id}')"><div class="row"><span class="tag ${!it.chosen ? "" : ok ? "ok" : "bad"}">${!it.chosen ? "Skipped" : ok ? "Correct" : "Incorrect"}</span>${cePastTag(q, 1)}<span>${ceTxt(q.question.split("\n")[0].slice(0, 160))}</span></div>
-      <div class="faint" style="margin-top:4px">${it.chosen && !ok ? `Your answer: ${esc((q.options.find(o => o.key === it.chosen) || {}).text)} · ` : ""}Answer: ${esc(ceAns(q))}</div>${ntBox("ce", q.id)}</div>`; }).join("") || `<div class="empty">Nothing in this list.</div>`}</div></section>`;
+      <div class="faint" style="margin-top:4px">${it.chosen && !ok ? `Your answer: ${esc((q.options.find(o => o.key === it.chosen) || {}).text)} · ` : ""}Answer: ${esc(ceAns(q))}</div>${lsBar("ce", q.id)}${ntBox("ce", q.id)}</div>`; }).join("") || `<div class="empty">Nothing in this list.</div>`}</div></section>`;
 }
 function ceRetry() { const ids = CES.items.filter(it => it.chosen !== CEMAP.get(it.id).answer_key).map(it => it.id); ceBegin({ label: "Retry missed", explain: "now", time: 0, neg: 0, mode: "att" }, ids.map(i => CEMAP.get(i))); }
 
@@ -1503,14 +1504,14 @@ function ceMerge(X) { if (!X || X.module !== "computer_engineer" || !X.q) return
   const seen = new Set(CP.log.map(l => l[0] + l[1])); for (const l of X.log || []) if (!seen.has(l[0] + l[1])) CP.log.push(l); CP.log.sort((a, b) => a[1] - b[1]);
   Object.assign(CP.marks, X.marks || {}); { const ss = new Set(CP.sessions.map(s => JSON.stringify(s))); for (const s of X.sessions || []) if (!ss.has(JSON.stringify(s))) CP.sessions.push(s); CP.sessions.sort((a, b) => a.d - b.d); }
   const have = new Set(CP.imported.map(q => q.id)); for (const q of X.imported || []) if (!have.has(q.id)) CP.imported.push(q);
-  ntMerge("ce", X.notes); ceSave(); ceIndex(); return true; }
+  ntMerge("ce", X.notes); lsMerge("ce", X.ls); ceSave(); ceIndex(); return true; }
 const ceImportProgress = f => importAll(f);
 function ceConfirmReset() { modal(`<h2>Reset Computer Engineer progress?</h2><p>This deletes Computer Engineer answers and history from this browser. General Knowledge progress is not touched.</p><div class="row" style="margin-top:16px"><button class="btn" onclick="exportAll()">Download all progress first</button><button class="btn pri" style="background:var(--bad);border-color:var(--bad)" onclick="const im=CP.imported;CP=ceBlank();CP.imported=im;ceSave();closeModal();render();toast('Progress reset')">Reset</button><button class="btn ghost" onclick="closeModal()">Cancel</button></div>`); }
 
 // ------------------------------------------------------------------ attempted / weak / question list
 let CEB_F = { text: "", subj: "", topic: "", src: "", st: "", page: 0 };
 function vCeAttempted() {
-  const by = k => CEQ.filter(q => { const s = CP.q[q.id]; return k === "wrong" ? s && s.w > 0 : k === "unsure" ? s && s.un > 0 : k === "weak" ? ceStatus(q.id) === "Weak" : k === "never" ? !(s && s.a) : k === "marked" ? CP.marks[q.id] : s && s.a; });
+  const by = k => CEQ.filter(q => { const s = CP.q[q.id]; return k === "wrong" ? s && s.w > 0 : k === "unsure" ? s && s.un > 0 : k === "weak" ? ceStatus(q.id) === "Weak" : k === "never" ? !(s && s.a) && !lsGet("ce", q.id) : k === "marked" ? CP.marks[q.id] : s && s.a; });
   const rows = [["wrong", "Answered incorrectly at least once"], ["weak", "Weak (last answer wrong or under 60%)"], ["unsure", "Marked unsure / confusing"], ["marked", "Marked for review"], ["all", "All attempted"], ["never", "Never answered"]];
   return `<h1>Attempted & weak questions</h1><p class="sub">Go back over what you have tried, or pick up what you have not seen yet.</p>
   <section class="block"><table>${rows.map(([k, l]) => { const n = by(k).filter(ceOK).length; return `<tr><td>${l}</td><td class="n">${n.toLocaleString()}</td><td style="text-align:right"><button class="btn sm" ${n ? "" : "disabled"} onclick="CEC={...ceDefault(),mode:'${k === "weak" ? "weak" : "att"}',att:'${k === "weak" ? "wrong" : k}'};go('ce_practice')">Practise</button> <button class="btn sm ghost" ${n ? "" : "disabled"} onclick="CEB_F={...CEB_BLANK(),st:'${k}'};go('ce_bank')">View list</button></td></tr>`; }).join("")}</table></section>`;
@@ -1523,7 +1524,7 @@ function ceFilter() {
     if (F.subj && q.subject !== F.subj) return false;
     if (F.topic && (q.topic || "General") !== F.topic) return false;
     if (F.src && !(q.sources || []).some(x => (x.book || x.file) === F.src)) return false;
-    if (F.st) { const k = F.st; if (k === "wrong" && !(s && s.w)) return false; if (k === "unsure" && !(s && s.un)) return false; if (k === "weak" && ceStatus(q.id) !== "Weak") return false; if (k === "never" && s && s.a) return false; if (k === "marked" && !CP.marks[q.id]) return false; if (k === "all" && !(s && s.a)) return false; if (k === "mastered" && ceStatus(q.id) !== "Mastered") return false; if (k === "learning" && ceStatus(q.id) !== "Learning") return false; if (k === "improving" && ceStatus(q.id) !== "Improving") return false; if (k === "provisional" && ceStatus(q.id) !== "Provisional") return false; if (k === "flag" && ceOK(q)) return false; if (k === "past" && !cePast(q)) return false; }
+    if (F.st) { const k = F.st; if (k === "wrong" && !(s && s.w)) return false; if (k === "unsure" && !(s && s.un)) return false; if (k === "weak" && ceStatus(q.id) !== "Weak") return false; if (k === "never" && ((s && s.a) || lsGet("ce", q.id))) return false; if (k === "marked" && !CP.marks[q.id]) return false; if (k === "all" && !(s && s.a)) return false; if (k === "mastered" && ceStatus(q.id) !== "Mastered") return false; if (k === "learning" && ceStatus(q.id) !== "Learning") return false; if (k === "improving" && ceStatus(q.id) !== "Improving") return false; if (k === "provisional" && ceStatus(q.id) !== "Provisional") return false; if (k === "flag" && ceOK(q)) return false; if (k === "past" && !cePast(q)) return false; }
     if (!t.length) return true;
     const bl = q._b || (q._b = ceNorm([q.id, q.question, q.options.map(o => o.text).join(" "), q.topic, ceSubjLabel(q.subject), (q.notes || {}).explanation, (q.sources || []).map(x => x.book || x.file).join(" ")].join(" ")));
     return t.every(w => bl.includes(w)); });
@@ -1548,7 +1549,7 @@ function vCeBank() {
   <div class="spread" style="margin:4px 2px 10px"><span class="muted">${qs.length.toLocaleString()} result${qs.length === 1 ? "" : "s"}${qs.length !== ready ? ` · ${ready.toLocaleString()} ready for quizzes` : ""}</span>
     <span class="row"><button class="btn sm" ${ready ? "" : "disabled"} onclick="ceBegin({label:'Question Bank selection',explain:'now',time:0,neg:0,mode:'full'},cePick(ceFilter().filter(ceOK),50))">Quiz these</button><button class="btn sm" ${qs.length ? "" : "disabled"} onclick="ceExportCSV()">Export CSV</button></span></div>
   <section class="block" style="padding-top:6px;padding-bottom:6px"><div class="list">${sl.map(q => `<div class="it" onclick="ceShow('${q.id}')"><div style="font-size:17px">${cePastTag(q, 1)}${ceTxt(q.question.split("\n")[0].slice(0, 220))}</div>
-    <div class="row" style="gap:8px;margin-top:4px"><span class="faint">→ <b style="color:var(--ink)">${esc(ceAns(q) || "—")}</b></span>${ntTag("ce", q.id)}<span class="tag">${esc(ceSubjLabel(q.subject))}</span>${q.topic ? `<span class="tag">${esc(q.topic)}</span>` : ""}${ceStatusTag(q)}${CP.q[q.id] && CP.q[q.id].a ? `<span class="faint">${pct(CP.q[q.id].c, CP.q[q.id].a)}%</span>` : ""}${ceOK(q) ? "" : `<span class="tag warn">Not in quizzes</span>`}<span class="faint num">${q.id}</span></div></div>`).join("") || `<div class="empty">No questions match.</div>`}</div></section>
+    <div class="row" style="gap:8px;margin-top:4px"><span class="faint">→ <b style="color:var(--ink)">${esc(ceAns(q) || "—")}</b></span>${lsTag("ce", q.id)}${ntTag("ce", q.id)}<span class="tag">${esc(ceSubjLabel(q.subject))}</span>${q.topic ? `<span class="tag">${esc(q.topic)}</span>` : ""}${ceStatusTag(q)}${CP.q[q.id] && CP.q[q.id].a ? `<span class="faint">${pct(CP.q[q.id].c, CP.q[q.id].a)}%</span>` : ""}${ceOK(q) ? "" : `<span class="tag warn">Not in quizzes</span>`}<span class="faint num">${q.id}</span></div></div>`).join("") || `<div class="empty">No questions match.</div>`}</div></section>
   ${pages > 1 ? `<div class="row" style="justify-content:center"><button class="btn sm" ${F.page ? "" : "disabled"} onclick="CEB_F.page--;render();scrollTo(0,0)">← Prev</button><span class="faint">Page ${F.page + 1} of ${pages}</span><button class="btn sm" ${F.page < pages - 1 ? "" : "disabled"} onclick="CEB_F.page++;render();scrollTo(0,0)">Next →</button></div>` : ""}`;
 }
 function ceExportCSV() {
@@ -1947,12 +1948,35 @@ const MMOD = { gk: "General Knowledge", ce: "Computer Engineer" };
 function msQs(mod) { return mod === "gk" ? pool().filter(q => !q.is_sample && isMCQ(q)) : CEQ.filter(ceOK); }
 function msAll(mod) { return mod === "gk" ? pool().filter(q => !q.is_sample) : CEQ; }
 function msLog(mod) { return mod === "gk" ? P.log : CP.log; }
+// ---- per-question learning status (your own categorisation), stored in the same progress object as the answers:
+//      GK → P.ls[id], CE → CP.ls[id] = { s: "confident"|"revise"|"dontknow"|null, u: ms, h: [[ts, s, source], …] }
+//      The mastery engine replays these events together with the answer log, so every screen reads one record per question.
+const LS = { confident: "Known confidently", revise: "Need revision", dontknow: "Don't know" }, LSK = ["confident", "revise", "dontknow"];
+const LSCOL = { confident: "#2e9e5b", revise: "#e0a33a", dontknow: "#d9534f", attempted: "#8fb0e6", unseen: "#cfd6e3" };
+const LSCAT = { confident: "Known confidently", revise: "Need revision", dontknow: "Don't know", attempted: "Answered, not categorised", unseen: "Unseen" };
+let LSV = 0;
+function lsStore(mod) { if (mod === "gk") return (P.ls = P.ls || {}); return (CP.ls = CP.ls || {}); }
+function lsGet(mod, id) { const v = lsStore(mod)[id]; return v && v.s ? v.s : null; }
+function lsSet(mod, id, st, src) {
+  if (st && !LS[st]) return; const S = lsStore(mod), now = Date.now(), o = S[id] || (S[id] = { s: null, u: 0, h: [] });
+  if (o.s === (st || null) && now - o.u < 1500) return;   // double click
+  o.s = st || null; o.u = now; o.h.push([now, o.s, src || ""]); if (o.h.length > 30) o.h = o.h.slice(-30);
+  LSV++; mod === "gk" ? saveP() : ceSave();
+}
+function lsMerge(mod, X) { if (!X || typeof X !== "object") return; const S = lsStore(mod);
+  for (const [id, o] of Object.entries(X)) { if (!o || !Array.isArray(o.h)) continue; const cur = S[id] || (S[id] = { s: null, u: 0, h: [] }), seen = new Set(cur.h.map(e => e[0] + "|" + e[1]));
+    for (const e of o.h) if (!seen.has(e[0] + "|" + e[1])) cur.h.push(e); cur.h.sort((a, b) => a[0] - b[0]); if (cur.h.length > 30) cur.h = cur.h.slice(-30);
+    const last = cur.h[cur.h.length - 1]; if (last) { cur.s = last[1] || null; cur.u = last[0]; } }
+  LSV++; }
+function lsCat(mod, id) { const r = msRec(mod, id); return !r ? "unseen" : r.ls ? r.ls : "attempted"; }
 const msQ = (mod, id) => mod === "gk" ? QMAP.get(id) : CEMAP.get(id);
 
 // ---- replay one module's history into per-question records
 const MCACHE = {};
 function msStatusOf(r, C) {
-  if (!r || !r.a) return "New";
+  if (!r) return "New";
+  if (!r.a) return !r.lsN ? "New" : r.ls === "dontknow" ? "Weak" : "Learning";   // categorised but never answered
+  if (r.ls === "dontknow" && r.lsTs >= r.lastTs) return "Weak";
   if (r.L >= C.mastLevel && r.lastRes === 1) return "Mastered";
   if (r.L >= C.provLevel) return "Provisional";
   if (r.lastRes === 0) return (r.w >= 2 || r.lapses >= 1) ? "Weak" : "Learning";
@@ -1961,15 +1985,25 @@ function msStatusOf(r, C) {
 }
 function msBuild(mod) {
   const log = msLog(mod), C = MC(), now = Date.now(), last = log.length ? log[log.length - 1][1] : 0;
-  const key = log.length + "|" + last + "|" + Math.floor(now / 60000) + "|" + JSON.stringify(C);
+  const key = log.length + "|" + last + "|" + Math.floor(now / 60000) + "|" + JSON.stringify(C) + "|" + LSV + "|" + Object.keys(lsStore(mod)).length;
   if (MCACHE[mod] && MCACHE[mod].key === key) return MCACHE[mod];
-  const R = new Map(), sorted = log.slice().sort((a, b) => a[1] - b[1]);
+  const R = new Map(), ev = log.slice();
+  for (const [id, o] of Object.entries(lsStore(mod))) for (const e of (o.h || [])) ev.push([id, e[0], "ls", e[1]]);
+  const sorted = ev.sort((a, b) => a[1] - b[1]);
   for (const l of sorted) {
-    const id = l[0], ts = l[1], res = mod === "gk" ? l[2] : (l[2] ? 1 : 0), un = mod === "gk" ? !!l[6] : !!l[5];
+    const id = l[0], ts = l[1], isLS = l[2] === "ls", res = isLS ? null : mod === "gk" ? l[2] : (l[2] ? 1 : 0), un = !isLS && (mod === "gk" ? !!l[6] : !!l[5]);
     if (mod === "gk" && res === -1) continue;
     let r = R.get(id);
-    if (!r) { r = { a: 0, c: 0, w: 0, L: 0, iv: 0, due: 0, lastTs: 0, lastRes: null, lastUn: false, lapses: 0, wasMastered: false, firstTs: ts, lastWrongTs: 0, lastChosen: "", wrongChosen: [], recovered: false, ev: [], spaced: 0 }; R.set(id, r); }
+    if (!r) { r = { ls: null, lsTs: 0, lsN: 0, a: 0, c: 0, w: 0, L: 0, iv: 0, due: 0, lastTs: 0, lastRes: null, lastUn: false, lapses: 0, wasMastered: false, firstTs: ts, lastWrongTs: 0, lastChosen: "", wrongChosen: [], recovered: false, ev: [], spaced: 0 }; R.set(id, r); }
     const st0 = msStatusOf(r, C);
+    if (isLS) {   // your own categorisation: counts as seen, not as an answer; schedules revision
+      const s2 = l[3] || null; r.ls = s2; r.lsTs = ts; r.lsN++;
+      if (s2 === "dontknow") { if (r.L >= C.provLevel) r.lapses++; r.L = 0; r.iv = 0; r.spaced = 0; r.due = ts + C.wrongMin * MIN; }
+      else if (s2 === "revise") { r.L = Math.max(0, r.L - 1); r.iv = r.L ? C.iv[r.L - 1] : 0; r.due = ts; }
+      else if (s2 === "confident" && !r.due) r.due = sod(ts) + C.iv[0] * DAY;
+      const st1 = msStatusOf(r, C); if (st1 !== st0 || !r.ev.length) r.ev.push([ts, MST.indexOf(st1)]);
+      continue;
+    }
     r.a++;
     if (res === 1) {
       r.c++;
@@ -1999,13 +2033,15 @@ const msIsDue = (mod, id) => { const r = msRec(mod, id); return !!(r && r.due &&
 function msWhy(mod, id) {
   const r = msRec(mod, id), C = MC(); if (!r) return "Unseen: not attempted yet.";
   const need = Math.max(0, C.mastLevel - r.L), dueTxt = r.due <= Date.now() ? "due now" : "next review " + fdate(r.due);
+  const lsTxt = r.ls ? ` You marked it "${LS[r.ls]}" ${ago(r.lsTs)}.` : "";
+  if (!r.a) return `Not answered yet.${lsTxt || " Categorised earlier."} ${r.due <= Date.now() ? "Due for revision now." : "Next review " + fdate(r.due) + "."}`;
   let why = `${r.a} answer${r.a > 1 ? "s" : ""} (${r.c} correct, ${r.w} wrong). Recall level ${r.L} of ${C.mastLevel}: ${r.spaced} spaced correct recall${r.spaced === 1 ? "" : "s"} since the last mistake. `;
   if (r.status === "Mastered") why += `Mastered: recalled correctly after a ${C.iv[C.mastLevel - 2]}-day gap. Stays in revision — ${dueTxt}.`;
   else if (r.fading) why += `Was ${r.raw === "Mastered" ? "mastered" : "provisionally mastered"}, but it is overdue for review, so it counts one stage lower until you recall it again.`;
   else if (r.lastRes === 0) why += `Last answer was wrong${r.lapses ? " after it had been learned (lapse)" : ""}, so it restarts at level 0 — ${dueTxt}.`;
   else if (r.lastUn) why += `Last correct answer was marked "not sure", so it did not count towards mastery.`;
   else why += `${need} more spaced correct recall${need === 1 ? "" : "s"} to reach mastery — ${dueTxt}.`;
-  return why;
+  return why + lsTxt;
 }
 
 // ---- grouping: subjects → topics, and concepts (one question can belong to several concepts)
@@ -2030,7 +2066,9 @@ function msConcepts(mod) {
 }
 function msG(mod, qs) {   // stats for any group of questions
   const { R } = msBuild(mod), now = Date.now(), g = { total: qs.length, att: 0, c: 0, w: 0, rep: 0, due: 0, lapses: 0, late: 0, n: Object.fromEntries(MST.map(s => [s, 0])) };
+  g.seen = 0; g.ls = { confident: 0, revise: 0, dontknow: 0 };
   for (const q of qs) { const r = R.get(q.id); if (!r) { g.n.New++; continue; }
+    g.seen++; if (r.ls) g.ls[r.ls]++; if (!r.a) { g.n[r.status]++; if (r.due <= now) g.due++; continue; }
     g.att++; g.c += r.c; g.w += r.w; g.n[r.status]++; if (r.w >= 2) g.rep++; if (r.due <= now) g.due++; g.lapses += r.lapses; if (r.w >= 2 && r.lastRes === 1) g.late++; }
   g.acc = g.c + g.w ? g.c / (g.c + g.w) : null; g.mast = g.n.Mastered; g.prov = g.n.Provisional; g.left = g.total - g.mast; g.pct = g.total ? g.mast / g.total : 0;
   g.label = !g.att ? "Not started" : g.pct >= 0.9 ? "Nearly mastered" : (g.acc != null && g.c + g.w >= 8 && g.acc < 0.6) || g.n.Weak >= Math.max(3, 0.2 * g.att) ? "Weak" : g.pct < 0.4 && g.att >= 0.5 * g.total ? "Needs attention" : (g.n.Improving + g.prov) > g.n.Weak ? "Improving" : "Learning";
@@ -2050,6 +2088,7 @@ function msSummary(mod) {
 }
 function msCombined() { const a = msSummary("gk"), b = msSummary("ce"), o = {};
   for (const k of ["total", "att", "c", "w", "rep", "due", "mast", "prov", "left", "risk", "guess", "recovered", "lapsed", "held"]) o[k] = (a[k] || 0) + (b[k] || 0);
+  o.seen = a.seen + b.seen; o.ls = Object.fromEntries(LSK.map(k => [k, a.ls[k] + b.ls[k]]));
   o.n = Object.fromEntries(MST.map(s => [s, a.n[s] + b.n[s]])); o.pct = o.total ? o.mast / o.total : 0; o.acc = o.c + o.w ? o.c / (o.c + o.w) : null; return o; }
 const msSum = tab => tab === "gk" ? msSummary("gk") : tab === "ce" ? msSummary("ce") : msCombined();
 const msMods = tab => tab === "all" ? ["gk", "ce"] : [tab];
@@ -2070,6 +2109,7 @@ function msList(mod, key, arg) {
     case "risk": return byDue(seen.filter(q => rr(q).fading || (rr(q).L >= C.provLevel && rr(q).due <= now)));
     case "guess": return seen.filter(q => rr(q).lastUn);
     case "unseen": return shuffle(qs.filter(q => !rr(q) && (!arg || msSubjOf(mod, q) === arg)));
+    case "ls_confident": case "ls_revise": case "ls_dontknow": { const k = key.slice(3); return shuffle(qs.filter(q => rr(q) && rr(q).ls === k && (!arg || msSubjOf(mod, q) === arg))); }
     case "subject": case "concept": {
       const inG = key === "subject" ? (q => msSubjOf(mod, q) === arg) : (q => msConceptsOf(mod, q).includes(arg));
       const l = qs.filter(inG).filter(q => !rr(q) || rr(q).status !== "Mastered" || rr(q).due <= now);
@@ -2088,7 +2128,7 @@ function msList(mod, key, arg) {
 const msSubjOf = (mod, q) => mod === "gk" ? subjOf(q.primary_category) : (q.subject || "other");
 const msConceptsOf = (mod, q) => mod === "gk" ? [String(q.primary_category).toLowerCase()] : [q.topic, ...((q.notes || {}).related || [])].map(c => String(c || "").trim().toLowerCase()).filter(Boolean);
 const MSL = { due: "Due for revision", repeat: "Repeated mistakes", incorrect: "All incorrect questions", recent: "Recently incorrect (7 days)", frequent: "Frequently incorrect (3+ times)", multi: "Wrong more than once",
-  lapsed: "Forgotten after mastery", risk: "At risk of being forgotten", guess: "Correct but not sure", unseen: "Never attempted", subject: "Subject challenge", concept: "Concept focus",
+  lapsed: "Forgotten after mastery", risk: "At risk of being forgotten", guess: "Correct but not sure", unseen: "Never attempted", ls_confident: "Known confidently", ls_revise: "Need revision", ls_dontknow: "Don't know", subject: "Subject challenge", concept: "Concept focus",
   past: "Past questions", pastweak: "Weak past questions", pastnew: "Unattempted past questions", pastdue: "Past questions due", pastmix: "Past + regular mix", mock: "Timed mock exam" };
 function msStart(mod, key, arg, n) {
   const list = msList(mod, key, arg); if (!list.length) { toast("Nothing in this set right now."); return; }
@@ -2309,9 +2349,49 @@ function msSaveCfg() {
 }
 function msCSV(mod) {
   const { R } = msBuild(mod), cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const rows = msQs(mod).map(q => { const r = R.get(q.id); return [q.id, MSTL[r ? r.status : "New"], r ? r.L : 0, r ? r.a : 0, r ? r.c : 0, r ? r.w : 0, r ? r.lapses : 0, r && r.lastTs ? new Date(r.lastTs).toISOString() : "", r && r.due ? new Date(r.due).toISOString() : "", msSubjOf(mod, q)].map(cell).join(","); });
-  dl(`mastery_${mod}_${dayKey(Date.now())}.csv`, "﻿" + ["id,status,level,attempts,correct,wrong,lapses,last_attempt,next_review,subject", ...rows].join("\n"), "text/csv");
+  const rows = msQs(mod).map(q => { const r = R.get(q.id); return [q.id, MSTL[r ? r.status : "New"], r ? r.L : 0, r ? r.a : 0, r ? r.c : 0, r ? r.w : 0, r ? r.lapses : 0, r && r.lastTs ? new Date(r.lastTs).toISOString() : "", r && r.due ? new Date(r.due).toISOString() : "", msSubjOf(mod, q), r && r.ls ? LS[r.ls] : ""].map(cell).join(","); });
+  dl(`mastery_${mod}_${dayKey(Date.now())}.csv`, "﻿" + ["id,status,level,attempts,correct,wrong,lapses,last_attempt,next_review,subject,learning_status", ...rows].join("\n"), "text/csv");
 }
+// ---- learning-status widgets (used by the quiz, question details, Knowledge Cloud and this dashboard)
+function lsCounts(mod, qs) { const c = { confident: 0, revise: 0, dontknow: 0, attempted: 0, unseen: 0 }; for (const q of qs || msQs(mod)) c[lsCat(mod, q.id)]++; return c; }
+function lsRecent(mods, days) { const cut = Date.now() - days * DAY, ids = new Set();
+  for (const m of mods) for (const [id, o] of Object.entries(lsStore(m))) if ((o.h || []).some(e => e[0] >= cut)) ids.add(m + ":" + id); return ids.size; }
+function lsDistBar(c) { const tot = Object.values(c).reduce((a, b) => a + b, 0) || 1;
+  return `<div class="ls-dist">${["confident", "revise", "dontknow", "attempted", "unseen"].map(k => c[k] ? `<i style="flex:${c[k]};background:${LSCOL[k]}" title="${LSCAT[k]}: ${c[k]}"></i>` : "").join("")}</div>
+    <div class="ls-legend">${["confident", "revise", "dontknow", "attempted", "unseen"].map(k => `<span><i style="background:${LSCOL[k]}"></i>${LSCAT[k]} <b>${msN(c[k])}</b> <em>${msP(c[k] / tot)}</em></span>`).join("")}</div>`; }
+function msLSPanel(tab) {
+  const mods = msMods(tab), c = { confident: 0, revise: 0, dontknow: 0, attempted: 0, unseen: 0 };
+  for (const m of mods) { const x = lsCounts(m); for (const k in c) c[k] += x[k]; }
+  const wk = lsRecent(mods, 7), td = lsRecent(mods, (Date.now() - sod(Date.now())) / DAY);
+  const btn = (m, k) => { const n = msList(m, "ls_" + k).length; return n ? `<button class="btn sm" onclick="msStart('${m}','ls_${k}')">${tab === "all" ? (m === "gk" ? "GK · " : "CE · ") : ""}${LS[k]} (${msN(n)})</button>` : ""; };
+  return `<section class="block"><div class="spread"><h2 style="margin:0">Your learning status</h2><span class="faint">${msN(td)} categorised today · ${msN(wk)} in the last 7 days</span></div>
+    <p class="faint" style="margin:4px 0 10px">How you categorised each question yourself — from the quiz, question details or the Knowledge Cloud. One record per question; categorising counts as seen but not as an answer.</p>
+    ${lsDistBar(c)}<div class="row" style="margin-top:10px">${mods.map(m => LSK.slice(1).concat("confident").map(k => btn(m, k)).join("")).join("")}<button class="btn sm ghost" onclick="go('cloud')">Open Knowledge Cloud</button></div></section>`;
+}
+function lsBar(mod, id, hint) {   // status picker for one question; hint = "right"|"wrong" after an answer, to suggest
+  const cur = lsGet(mod, id), o = lsStore(mod)[id], k = mod + "-" + String(id).replace(/[^\w-]/g, "_");
+  const sug = !cur && hint ? (hint === "right" ? "confident" : "dontknow") : null;
+  return `<div class="ls-bar" id="lsb-${k}" onclick="event.stopPropagation()"><span class="ls-q">${cur ? "Your status:" : "How well do you know this question?"}</span>
+    ${LSK.map(s => `<button class="ls-btn ls-${s} ${cur === s ? "on" : ""} ${sug === s ? "sug" : ""}" aria-pressed="${cur === s}" onclick="lsPick('${mod}','${id}','${s}')">${s === "confident" ? "✓" : s === "revise" ? "↻" : "✗"} ${LS[s]}</button>`).join("")}
+    ${cur && o && o.u ? `<span class="faint ls-when">set ${ago(o.u)}</span>` : ""}</div>`;
+}
+function lsPick(mod, id, st) { const src = route || ""; lsSet(mod, id, lsGet(mod, id) === st ? null : st, src);
+  document.querySelectorAll(`#lsb-${mod}-${String(id).replace(/[^\w-]/g, "_")}`).forEach(el => { el.outerHTML = lsBar(mod, id); });
+  document.querySelectorAll(`[data-lstag="${mod}:${id}"]`).forEach(el => { el.outerHTML = lsTag(mod, id); });
+  if (typeof kcOnLS === "function") kcOnLS(mod, id);
+  toast(lsGet(mod, id) ? "Marked: " + LS[lsGet(mod, id)] : "Status cleared"); }
+function lsTag(mod, id) { const s = lsGet(mod, id); return s ? `<span class="tag ls-tag" data-lstag="${mod}:${id}" style="background:${LSCOL[s]}22;color:${s === "revise" ? "#8a5a00" : LSCOL[s]};border:1px solid ${LSCOL[s]}55">${s === "confident" ? "✓" : s === "revise" ? "↻" : "✗"} ${LS[s]}</span>` : `<span data-lstag="${mod}:${id}"></span>`; }
+(function lsCSS() { const el = document.createElement("style"); el.textContent = `
+  .ls-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+  .ls-q{font-size:13px;color:var(--muted);margin-right:4px}.ls-when{font-size:12px;margin-left:auto}
+  .ls-btn{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 11px;font:inherit;font-size:14px;cursor:pointer;color:#334}
+  .ls-btn:hover{border-color:#8fb0e6}.ls-btn.sug{border-style:dashed;border-color:#8a96aa}
+  .ls-btn.ls-confident.on{background:#2e9e5b;border-color:#2e9e5b;color:#fff}.ls-btn.ls-revise.on{background:#e0a33a;border-color:#e0a33a;color:#fff}.ls-btn.ls-dontknow.on{background:#d9534f;border-color:#d9534f;color:#fff}
+  .ls-dist{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--soft)}.ls-dist i{display:block}
+  .ls-legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:13px}.ls-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}.ls-legend em{color:var(--muted);font-style:normal}
+  .ls-tag{font-weight:600}
+  @media (max-width:640px){.ls-btn{flex:1 1 auto;padding:8px 10px}.ls-when{width:100%;margin:0}}`; document.head.appendChild(el); })();
+
 function vMastery() {
   msCheckMiles();
   const tab = arg && ["all", "gk", "ce"].includes(arg) ? arg : (MS.tab || "all"); MS.tab = tab;
@@ -2331,6 +2411,7 @@ function vMastery() {
     ${tile((tod.gain > 0 ? "+" : "") + msN(tod.gain), "Long-term mastery", "net mastered today")}
     ${tile(msN(s.due), "Due now", `${msN(s.risk)} learned questions at risk`)}</div>
   <div class="banner info ms-acct2">${esc(msAccount(s, tod))}</div>
+  ${msLSPanel(tab)}
   <section class="block lead"><h2 style="margin-top:0">Recommended next practice</h2>${msRecCards(tab, 6)}</section>
   ${msMods(tab).map(m => `<section class="block"><h2 style="margin-top:0">Mistake repetition &amp; revision${tab === "all" ? " — " + MMOD[m] : ""}</h2>${msModes(m)}</section>`).join("")}
   <section class="block"><h2 style="margin-top:0">Weak concepts</h2>${weak.length ? `<table class="ms-tt"><tr><th>Concept</th>${tab === "all" ? "<th>Bank</th>" : ""}<th class="n">Questions</th><th class="n">Tried</th><th class="n">Accuracy</th><th class="n">Repeated mistakes</th><th class="n">Forgotten</th><th class="n">Mastered</th><th></th></tr>
@@ -2433,9 +2514,10 @@ function kText(mod, q) { return q.question + " " + (mod === "gk" ? (q.explanatio
 // ---- per-fact statistics from the mastery engine + recall history
 const KORDER = ["New", "Learning", "Weak", "Improving", "Provisional", "Mastered"];
 function kStats(f) {
-  const now = Date.now(), n = Object.fromEntries(KORDER.map(s => [s, 0])); let att = 0, c = 0, w = 0, due = 0, risk = 0, rep = 0, lapsed = 0;
-  for (const [mod, id] of f.qs) { const r = msRec(mod, id), st = r ? r.status : "New"; n[st]++;
-    if (r) { att++; c += r.c; w += r.w; if (r.due <= now) due++; if (r.fading || (r.L >= MC().provLevel && r.due <= now)) risk++; if (r.w >= 2) rep++; if (r.lapses && r.L < MC().provLevel) lapsed++; } }
+  const now = Date.now(), n = Object.fromEntries(KORDER.map(s => [s, 0])), cat = { confident: 0, revise: 0, dontknow: 0, attempted: 0, unseen: 0 };
+  let att = 0, ans = 0, c = 0, w = 0, due = 0, risk = 0, rep = 0, lapsed = 0;
+  for (const [mod, id] of f.qs) { const r = msRec(mod, id), st = r ? r.status : "New"; n[st]++; cat[!r ? "unseen" : r.ls || "attempted"]++;
+    if (r) { att++; if (r.a) ans++; c += r.c; w += r.w; if (r.due <= now) due++; if (r.fading || (r.L >= MC().provLevel && r.due <= now)) risk++; if (r.w >= 2) rep++; if (r.lapses && r.L < MC().provLevel) lapsed++; } }
   const tot = f.qs.length, pct = n.Mastered / tot;
   let status = "New";
   if (att) { const weakish = n.Weak + lapsed;
@@ -2445,7 +2527,7 @@ function kStats(f) {
     else if (n.Improving || (w && c > w)) status = "Improving";
     else status = "Learning"; }
   const rc = kRecall(f.key);
-  return { n, tot, att, c, w, due, risk, rep, lapsed, pct, status, rc, unseen: n.New };
+  return { n, tot, att, ans, c, w, due, risk, rep, lapsed, pct, status, rc, unseen: cat.unseen, cat };
 }
 function kRecall(key) {
   const h = (KR.r[key] || []); if (!h.length) return { st: "none", level: 0, due: 0, last: null, h };
@@ -2457,7 +2539,7 @@ function kRecall(key) {
   const last = h[h.length - 1][1];
   return { st: L >= 3 ? "mastered" : last === 0 ? "forgot" : last === 1 ? "partial" : "recalled", level: L, due, last, h };
 }
-function kScore(f, s) { const wc = f.label.split(/\s+/).length; return Math.log(1 + f.qs.length) * 2.4 + (f.past ? 0.6 + 0.3 * Math.log(1 + f.past) : 0) + (s.status === "Weak" ? 1.2 : 0) + (s.due && s.att ? 0.5 : 0) + (s.rc.st === "forgot" ? 0.6 : 0) - (wc > 4 ? 0.7 : wc > 2 ? 0.2 : 0) - (f.label.length > 32 ? 0.4 : 0); }
+function kScore(f, s) { const wc = f.label.split(/\s+/).length; return Math.log(1 + f.qs.length) * 2.4 + (f.past ? 0.6 + 0.3 * Math.log(1 + f.past) : 0) + (s.status === "Weak" ? 1.2 : 0) + (s.due && s.att ? 0.5 : 0) + (s.cat.dontknow ? 0.6 : 0) - (wc > 4 ? 0.7 : wc > 2 ? 0.2 : 0) - (f.label.length > 32 ? 0.4 : 0); }
 const KRC = { none: ["Not recalled yet", "var(--soft)"], forgot: ["Couldn't recall", "#d9534f"], partial: ["Partly recalled", "#e0a33a"], recalled: ["Recalled", "#5fb07a"], mastered: ["Recall mastered", "#15703a"] };
 
 // ---- filtering
@@ -2472,12 +2554,11 @@ function kList(opt) {
     const s = kStats(f); let match = 0;
     if (q) { const exact = f.key === kNorm(q), lab = /\s/.test(q) ? f.key.includes(kNorm(q)) : f.toks.some(t => t.startsWith(q)) || /^[\d.]+$/.test(q) && f.key.includes(q); const ctx = hitByCtx.get(f.key) || 0; if (!lab && !ctx) continue; match = (exact ? 200 : lab ? 40 : 0) + Math.min(120, ctx * 8); }
     const m = opt.mode || "all";
-    if (m === "weak" && !(s.status === "Weak" || s.rep || s.lapsed || s.risk || (s.due && s.att) || s.rc.st === "forgot")) continue;
+    if (m === "weak" && !(s.status === "Weak" || s.rep || s.lapsed || s.risk || (s.due && s.att) || s.cat.dontknow)) continue;
     if (m === "unseen" && !s.unseen) continue;
-    if (m === "mastered" && !(s.status === "Mastered" || s.status === "Provisional" || s.rc.st === "mastered")) continue;
+    if (m === "mastered" && !(s.status === "Mastered" || s.status === "Provisional")) continue;
     if (m === "past" && !f.past) continue;
-    if (m === "gap" && !((s.status === "Provisional" || s.status === "Mastered") && s.rc.last != null && s.rc.last <= 1)) continue;
-    if (m === "recall" && !(s.rc.h.length && s.rc.due <= now)) continue;
+    if ((m === "confident" || m === "revise" || m === "dontknow") && !s.cat[m]) continue;
     out.push({ f, s, score: kScore(f, s) + match });
   }
   return out.sort((a, b) => b.score - a.score);
@@ -2508,42 +2589,45 @@ function kSubjOpts() {
   const lab = k => { const [mod, s] = k.split(":"); return mod === "gk" ? subjLabel(s) : ceSubjLabel(s); };
   return ["gk", "ce"].map(mod => `<optgroup label="${MMOD[mod]}">${[...m.entries()].filter(([k]) => k.startsWith(mod + ":")).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<option value="${esc(k)}" ${KR.ui.subj === k ? "selected" : ""}>${esc(lab(k))} (${n})</option>`).join("")}</optgroup>`).join("");
 }
-function kCloud(list, limit) {
-  const shown = list.slice(0, limit); if (!shown.length) return `<div class="empty">No facts match. Try another mode, subject or search.</div>`;
-  const sc = shown.map(x => x.score).sort((a, b) => b - a), cut = p => sc[Math.min(sc.length - 1, Math.floor(sc.length * p))];
-  const tier = v => v >= cut(0.04) ? 4 : v >= cut(0.15) ? 3 : v >= cut(0.4) ? 2 : v >= cut(0.75) ? 1 : 0;
-  const hsh = k => { let h = 2166136261; for (const ch of k) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
-  const order = [...shown].sort((a, b) => hsh(a.f.key) - hsh(b.f.key));   // stable mixed layout, sizes spread through the cloud
-  return `<div class="kc-cloud">${order.map(({ f, s }) => { const t = tier(kScore(f, s)), dot = s.rc.st !== "none" ? `<i class="kc-rd" style="background:${KRC[s.rc.st][1]}" title="Free recall: ${KRC[s.rc.st][0]}"></i>` : "";
-    return `<button class="kc-b kc-${KSZ[t]} ${s.status === "New" ? "un" : ""}" style="--c:${MCOL[s.status]}" onclick='kOpen(${msJ(f.key)})' title="${esc(f.label)} — ${f.qs.length} question${f.qs.length > 1 ? "s" : ""} · ${esc(MSTL[s.status])}${f.past ? " · past exam" : ""}${s.due && s.att ? " · revision due" : ""}">${esc(f.label.length > 46 ? f.label.slice(0, 44) + "…" : f.label)}${f.past ? `<sup>★</sup>` : ""}${dot}</button>`; }).join("")}</div>`;
-}
 function kDash(all) {
-  const N = all.length, cnt = Object.fromEntries(KORDER.map(k => [k, 0])); let notR = 0, rm = 0, rdue = 0, past = 0, gap = 0; const now = Date.now();
-  for (const { f, s } of all) { cnt[s.status]++; if (!s.rc.h.length) notR++; if (s.rc.st === "mastered") rm++; if (s.rc.h.length && s.rc.due <= now) rdue++; if (f.past) past++; if ((s.status === "Provisional" || s.status === "Mastered") && s.rc.last != null && s.rc.last <= 1) gap++; }
-  const fake = { n: cnt, total: N };
-  const subj = new Map(); for (const { f, s } of all) { const k = f.main; const o = subj.get(k) || { n: 0, w: 0, m: 0 }; o.n++; if (s.status === "Weak") o.w++; if (s.status === "Mastered") o.m++; subj.set(k, o); }
+  // question-level numbers: each question counted once, even when it belongs to a fact shared with others
+  const seenQ = new Set(), c = { confident: 0, revise: 0, dontknow: 0, attempted: 0, unseen: 0 }, now = Date.now();
+  for (const { f } of all) for (const [m, id] of f.qs) { const k = m + ":" + id; if (seenQ.has(k)) continue; seenQ.add(k); c[lsCat(m, id)]++; }
+  const N = all.length, mixed = all.filter(({ s }) => Object.values(s.cat).filter(Boolean).length > 1).length, past = all.filter(({ f }) => f.past).length;
+  const subj = new Map(); for (const { f, s } of all) { const o = subj.get(f.main) || { n: 0, q: 0, conf: 0, dk: 0, rev: 0 }; o.n++; o.q += f.qs.length; o.conf += s.cat.confident; o.dk += s.cat.dontknow; o.rev += s.cat.revise; subj.set(f.main, o); }
   const lab = k => { const [mod, x] = k.split(":"); return (mod === "gk" ? subjLabel(x) : ceSubjLabel(x)); };
-  const top = [...subj.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 8), weakA = [...subj.entries()].filter(x => x[1].w).sort((a, b) => b[1].w / b[1].n - a[1].w / a[1].n).slice(0, 6);
+  const top = [...subj.entries()].sort((a, b) => b[1].q - a[1].q).slice(0, 8), weakA = [...subj.entries()].filter(x => x[1].dk + x[1].rev).sort((a, b) => (b[1].dk * 2 + b[1].rev) / b[1].q - (a[1].dk * 2 + a[1].rev) / a[1].q).slice(0, 6);
   const freq = [...all].sort((a, b) => b.f.qs.length - a.f.qs.length).slice(0, 12);
-  const improved = all.filter(({ s }) => { const h = s.rc.h; return h.length >= 2 && h[h.length - 1][1] > h[h.length - 2][1] && h[h.length - 1][0] > now - 14 * DAY; }).slice(0, 10);
-  const recentQ = all.filter(({ f }) => f.qs.some(([m, id]) => { const r = msRec(m, id); return r && r.ev.length > 1 && r.ev[r.ev.length - 1][1] >= 4 && r.ev[r.ev.length - 1][0] > now - 7 * DAY; })).slice(0, 10);
-  const risk = all.filter(({ s }) => s.risk || (s.rc.h.length && s.rc.due <= now && s.rc.level >= 1)).slice(0, 12);
+  const recent = all.filter(({ f }) => f.qs.some(([m, id]) => { const o = lsStore(m)[id]; return o && o.u > now - 7 * DAY; })).slice(0, 14);
+  const risk = all.filter(({ s }) => s.risk).slice(0, 12);
   const tile = (b, l, k) => `<button class="ms-tile2 kc-st" ${k ? `onclick="kSet('mode','${k}')"` : ""}><b>${b}</b><span>${l}</span></button>`;
-  return `<section class="block"><div class="spread"><h2 style="margin:0">Your knowledge at a glance</h2><span class="faint">Facts are the answers of ${msN(msQs("gk").length + msQs("ce").length)} quiz-ready questions</span></div>
-    <div class="ms-three" style="margin-top:12px">${tile(msN(N), "Unique facts", "all")}${tile(msN(notR), "Not yet recalled", "unseen")}${tile(msN(cnt.Weak), "Weak facts", "weak")}${tile(msN(cnt.Improving), "Improving facts", "")}${tile(msN(cnt.Mastered), "Mastered facts", "mastered")}${tile(msN(rdue), "Free recall due", "recall")}${tile(msN(past), "Past-question facts", "past")}${tile(msP(N ? rm / N : 0), "Recall mastery", "")}</div>
-    ${msJourney(fake)}
-    ${gap ? `<div class="banner info" style="margin-top:10px"><b>${msN(gap)}</b> fact${gap > 1 ? "s" : ""} you answer correctly in MCQs but couldn't recall on your own. <a href="#" onclick="kSet('mode','gap');return false">Show them</a></div>` : ""}
-    <div class="grid2" style="margin-top:12px"><div><h3>Facts by subject</h3>${top.map(([k, o]) => `<div class="kc-row"><span>${esc(lab(k))}</span><span class="ms-mini" style="width:120px"><i style="width:${o.m / o.n * 100}%"></i></span><span class="faint">${msN(o.n)} · ${msP(o.m / o.n)} mastered</span></div>`).join("")}</div>
-      <div><h3>Weak knowledge areas</h3>${weakA.length ? weakA.map(([k, o]) => `<div class="kc-row"><span>${esc(lab(k))}</span><span class="tag bad">${o.w} weak</span><span class="faint">of ${msN(o.n)}</span></div>`).join("") : `<div class="faint">No weak facts yet.</div>`}</div></div>
+  return `<section class="block"><div class="spread"><h2 style="margin:0">Your knowledge at a glance</h2><span class="faint">${msN(N)} facts · ${msN(seenQ.size)} linked questions</span></div>
+    <div class="ms-three" style="margin-top:12px">${tile(msN(N), "Unique facts", "all")}${tile(msN(c.unseen), "Unseen questions", "unseen")}${tile(msN(c.confident), "Known confidently", "confident")}${tile(msN(c.revise), "Need revision", "revise")}${tile(msN(c.dontknow), "Don't know", "dontknow")}${tile(msN(c.attempted), "Answered, not categorised", "")}${tile(msN(past), "Past-question facts", "past")}${tile(msN(mixed), "Facts with mixed statuses", "")}</div>
+    <div style="margin-top:12px">${lsDistBar(c)}</div>
+    <div class="grid2" style="margin-top:12px"><div><h3>Facts by subject</h3>${top.map(([k, o]) => `<div class="kc-row"><span>${esc(lab(k))}</span><span class="ms-mini" style="width:120px"><i style="width:${o.conf / o.q * 100}%;background:${LSCOL.confident}"></i></span><span class="faint">${msN(o.n)} facts · ${msN(o.conf)}/${msN(o.q)} known</span></div>`).join("")}</div>
+      <div><h3>Needs work</h3>${weakA.length ? weakA.map(([k, o]) => `<div class="kc-row"><span>${esc(lab(k))}</span>${o.dk ? `<span class="tag bad">${o.dk} don't know</span>` : ""}${o.rev ? `<span class="tag" style="background:#e0a33a33">${o.rev} to revise</span>` : ""}</div>`).join("") : `<div class="faint">Nothing marked "Don't know" or "Need revision" yet.</div>`}</div></div>
     <h3>Most frequent answers</h3><div class="kc-chips">${freq.map(x => kChip(x.f, ` <em>${x.f.qs.length}</em>`)).join("")}</div>
-    ${improved.length || recentQ.length ? `<h3>Recently improved</h3><div class="kc-chips">${[...improved, ...recentQ.filter(x => !improved.includes(x))].slice(0, 14).map(x => kChip(x.f)).join("")}</div>` : ""}
+    ${recent.length ? `<h3>Categorised in the last 7 days</h3><div class="kc-chips">${recent.map(x => kChip(x.f)).join("")}</div>` : ""}
     ${risk.length ? `<h3>At risk of being forgotten</h3><div class="kc-chips">${risk.map(x => kChip(x.f)).join("")}</div>` : ""}</section>`;
 }
+function kReviseView(mod) {
+  const u = KR.ui, cat = ["unseen", "confident", "revise", "dontknow"].includes(u.mode) ? u.mode : null, seen = new Set(), qs = [];
+  for (const { f } of kList({ mode: u.mode || "all", bank: u.bank || "", subj: u.subj || "", q: u.q || "" })) for (const [m, id] of f.qs) {
+    if (m !== mod || seen.has(id)) continue; seen.add(id); if (cat && lsCat(m, id) !== cat) continue; const q = msQ(m, id); if (mod === "ce" ? ceOK(q) : true) qs.push(q); }
+  if (!qs.length) { toast("No questions in this view."); return; }
+  const pick = shuffle(qs).slice(0, 50), lab = "Knowledge Cloud — " + (cat ? LSCAT[cat] : "this view");
+  if (mod === "gk") startQuiz({ label: lab, count: pick.length, explain: "now", negative: 0, time: 0, mode: "cloud" }, pick);
+  else ceBegin({ label: lab, explain: "now", time: 0, neg: 0, mode: "cloud" }, pick);
+}
+function kViewCount(mod, list) { const u = KR.ui, cat = ["unseen", "confident", "revise", "dontknow"].includes(u.mode) ? u.mode : null, seen = new Set();
+  for (const { f } of list) for (const [m, id] of f.qs) if (m === mod && !seen.has(id) && (!cat || lsCat(m, id) === cat)) seen.add(id); return seen.size; }
 function kSet(k, v) { KR.ui[k] = v; delete KR.ui.limit; krSave(); render(); }
 function vCloud() {
   const u = KR.ui, list = kList({ mode: u.mode || "all", bank: u.bank || "", subj: u.subj || "", q: u.q || "" }), all = u.q || u.mode && u.mode !== "all" || u.bank || u.subj ? kList({}) : list;
   setTimeout(() => kmMount(list), 0);
-  const modes = [["all", "All knowledge"], ["weak", "Weak"], ["unseen", "Unseen"], ["mastered", "Mastered"], ["past", "Past questions"], ["recall", "Recall due"], ["gap", "Recognise ≠ recall"]];
+  const modes = [["all", "All"], ["unseen", "Unseen"], ["confident", "Known confidently"], ["revise", "Need revision"], ["dontknow", "Don't know"], ["weak", "Weak"], ["mastered", "Mastered"], ["past", "Past questions"]];
+  if (!modes.some(x => x[0] === (u.mode || "all"))) u.mode = "all";
+  const byLS = (u.colour || "ls") === "ls", gkN = kViewCount("gk", list), ceN = kViewCount("ce", list), catNow = ["unseen", "confident", "revise", "dontknow"].includes(u.mode) ? LSCAT[u.mode].toLowerCase() + " " : "";
   return `<h1>Knowledge Cloud</h1><p class="sub">Bottom-up recall: start from an answer, remember what it means, then reveal it and follow the connections. Bubble size = how often a fact is asked (more for past-exam and weak facts); colour = your mastery of its questions.</p>
   <section class="block kc-top">
     <div class="kc-tools"><input id="kq" class="kc-search" type="search" placeholder="Search answers, names, numbers, terms — e.g. Everest, TCP, 1951" value="${esc(u.q || "")}" onkeydown="if(event.key==='Enter')kSet('q',this.value)" onsearch="kSet('q',this.value)">
@@ -2551,7 +2635,10 @@ function vCloud() {
       <select onchange="kSet('subj',this.value)"><option value="">All subjects</option>${kSubjOpts()}</select>
       <button class="btn pri" onclick="kRandom()">Random recall</button></div>
     <div class="ms-tabs" style="margin:10px 0 4px">${modes.map(([k, l]) => `<button class="${(u.mode || "all") === k ? "on" : ""}" onclick="kSet('mode','${k}')">${l}</button>`).join("")}</div>
-    <div class="ms-legend kc-leg">${KORDER.map(k => `<span><i style="background:${MCOL[k]}"></i>${MSTL[k]}</span>`).join("")}<span><i class="km-past"></i> past exam</span><span><i class="kc-rd" style="background:#5fb07a;position:static;display:inline-block"></i> recall rating</span></div>
+    <div class="spread kc-legrow"><div class="ms-legend kc-leg">${byLS ? ["confident", "revise", "dontknow", "attempted", "unseen"].map(k => `<span><i style="background:${LSCOL[k]}"></i>${LSCAT[k]}</span>`).join("") : KORDER.map(k => `<span><i style="background:${MCOL[k]}"></i>${MSTL[k]}</span>`).join("")}<span><i class="km-past"></i> past exam</span></div>
+      <div class="ms-tabs kc-colour"><span class="faint">Colour by</span><button class="${byLS ? "on" : ""}" onclick="kSet('colour','ls')">Your status</button><button class="${byLS ? "" : "on"}" onclick="kSet('colour','mastery')">Mastery</button></div></div>
+    <p class="faint" style="margin:4px 0 0">Each bubble is one answer; its slices are the questions that share it, so one fact can be partly known and partly not.</p>
+    <div class="row" style="margin-top:8px">${gkN ? `<button class="btn sm" onclick="kReviseView('gk')">Revise ${gkN > 50 ? "50 of " : ""}${msN(gkN)} ${catNow}GK question${gkN > 1 ? "s" : ""} in this view</button>` : ""}${ceN ? `<button class="btn sm" onclick="kReviseView('ce')">Revise ${ceN > 50 ? "50 of " : ""}${msN(ceN)} ${catNow}CE question${ceN > 1 ? "s" : ""} in this view</button>` : ""}</div>
     ${list.length ? `<div id="km-wrap" class="km-wrap" style="margin-top:10px"><canvas aria-label="Knowledge map: ${list.length} facts grouped by subject" role="img"></canvas>
       <div class="km-count">${msN(list.length)} fact${list.length === 1 ? "" : "s"} · ${new Set(list.map(x => x.f.main)).size} subjects</div>
       <div class="km-ctl"><button title="Zoom in" aria-label="Zoom in" onclick="kmZoom(1.6)">+</button><button title="Zoom out" aria-label="Zoom out" onclick="kmZoom(1/1.6)">−</button><button title="Show everything" aria-label="Show everything" onclick="kmFit(true)">⤢</button></div>
@@ -2563,42 +2650,70 @@ function vCloud() {
 let KCUR = null;
 function kRandom() { const u = KR.ui, l = kList({ mode: u.mode || "all", bank: u.bank || "", subj: u.subj || "", q: u.q || "" }); if (!l.length) { toast("No facts in this view."); return; }
   const w = l.slice(0, 600), x = w[Math.floor(Math.random() * w.length)]; kOpen(x.f.key, true); }
+// ---- fact panel: one node, every linked question with its own status (question-level records in the mastery engine)
+const KCF = [["all", "All"], ["unseen", "Unseen"], ["confident", "Known confidently"], ["revise", "Need revision"], ["dontknow", "Don't know"], ["attempted", "Answered, not categorised"]];
 function kOpen(key, rnd) {
-  const f = kBuild().F.get(key); if (!f) return; KCUR = { key, t0: Date.now(), rnd: !!rnd }; const s = kStats(f);
+  const f = kBuild().F.get(key); if (!f) return;
+  const m = KR.ui.mode, pre = ["unseen", "confident", "revise", "dontknow"].includes(m) ? m : "all";
+  KCUR = { key, rnd: !!rnd, filter: pre, open: null };
+  modal(`<div class="kc-panel" id="kc-panel">${kPanel()}</div>`);
+}
+function kQsOf(f, filter) { return f.qs.filter(([m, id]) => filter === "all" || lsCat(m, id) === filter); }
+function kPanel() {
+  const f = kBuild().F.get(KCUR.key), cats = { confident: 0, revise: 0, dontknow: 0, attempted: 0, unseen: 0 };
+  for (const [m, id] of f.qs) cats[lsCat(m, id)]++;
   const subs = [...f.subj.keys()].map(k => { const [m, x] = k.split(":"); return m === "gk" ? subjLabel(x) : ceSubjLabel(x); });
-  modal(`<div class="kc-panel"><div class="spread"><span class="faint">${subs.map(esc).join(" · ")}${f.past ? ` · <span class="tag past">PAST QUESTION</span>` : ""}</span><button class="btn sm ghost" onclick="closeModal()">Close</button></div>
-    <div class="kc-fact" style="--c:${MCOL[s.status]}">${esc(f.label)}</div>
-    <div id="kc-step"><p class="kc-prompt">What do you remember about this?</p><ul class="kc-cues"><li>What is it — a name, a value, a term?</li><li>Where does it belong, and what is it about?</li><li>Which questions might ask for it, and what is it often confused with?</li></ul>
-      <div class="kc-wait"><i></i></div><button class="btn pri" style="width:100%" onclick="kReveal()">Reveal information</button></div></div>`);
+  const shown = kQsOf(f, KCUR.filter), op = KCUR.open, practising = op && !op.chosen;
+  const byMod = mm => shown.filter(x => x[0] === mm);
+  const rows = shown.map(([mod, id], i) => kRow(mod, id, i)).join("") || `<div class="empty">No question in this node has this status.</div>`;
+  const ex = []; for (const [mod, id] of f.qs) { const q = msQ(mod, id), e = mod === "gk" ? q.explanation : ((q.notes || {}).explanation || q.explanation); if (e && !ex.includes(e)) ex.push(e); if (ex.length >= 3) break; }
+  const rel = kRelated(f), chips = (l, t) => l.length ? `<div class="kc-rel"><span class="faint">${t}</span><div class="kc-chips">${l.map(g => kChip(g)).join("")}</div></div>` : "";
+  return `<div class="spread"><span class="faint">${subs.map(esc).join(" · ")}${f.past ? ` · <span class="tag past">PAST QUESTION</span>` : ""}</span><button class="btn sm ghost" onclick="closeModal()">Close</button></div>
+    <div class="kc-fact ${practising ? "hid" : ""}" title="${practising ? "Hidden while you answer" : ""}">${practising ? "Answer hidden while you practise" : esc(f.label)}</div>
+    <div class="kc-sum"><b>${f.qs.length}</b> question${f.qs.length > 1 ? "s" : ""} share this answer. Each keeps its own status, history and notes.</div>
+    ${lsDistBar(cats)}
+    <div class="kc-filt">${KCF.map(([k, l]) => (k === "all" || cats[k]) ? `<button class="${KCUR.filter === k ? "on" : ""}" onclick="KCUR.filter='${k}';KCUR.open=null;kRefresh()">${l} <em>${k === "all" ? f.qs.length : cats[k]}</em></button>` : "").join("")}</div>
+    <div class="row" style="margin:8px 0">${["gk", "ce"].filter(mm => byMod(mm).length).map(mm => `<button class="btn sm pri" onclick='closeModal();kPractise(${msJ(KCUR.key)},"${mm}",${msJ(KCUR.filter)})'>Revise ${byMod(mm).length} ${mm === "gk" ? "GK" : "CE"} question${byMod(mm).length > 1 ? "s" : ""} as a quiz</button>`).join("")}
+      ${shown.length ? `<button class="btn sm" onclick="kPrac('${shown[0][0]}','${shown[0][1]}')">Practise one by one here</button>` : ""}</div>
+    <div class="kq-list">${rows}</div>
+    <details class="kc-more"><summary>More about this fact</summary>
+      ${[...f.forms.keys()].filter(x => x !== f.label).length ? `<div class="faint">Also written as: ${[...f.forms.keys()].filter(x => x !== f.label).slice(0, 5).map(esc).join(" · ")}</div>` : ""}
+      ${ex.length ? `<h3>Explanation <span class="faint">(from your question bank)</span></h3>${ex.map(e => `<p class="kc-ex">${esc(e)}</p>`).join("")}` : ""}
+      ${chips(rel.mention, "Mentioned together in your questions")}${chips(rel.confused, "Often confused with (wrong options next to it)")}${chips(rel.topic, "Same topic — shares rare keywords")}</details>`;
 }
-function kReveal() {
-  const f = kBuild().F.get(KCUR.key), s = kStats(f), rel = kRelated(f), now = Date.now();
-  const qsHtml = f.qs.slice(0, 12).map(([mod, id]) => { const q = msQ(mod, id), r = msRec(mod, id), st = r ? r.status : "New";
-    const lastWrong = r && r.wrongChosen.length ? r.wrongChosen[r.wrongChosen.length - 1][1] : null, wt = lastWrong ? ((q.options || []).find(o => o.key === lastWrong) || {}).text : null;
-    return `<li><a href="#" onclick="closeModal();${mod === "gk" ? `showQ('${id}')` : `ceShow('${id}')`};return false">${esc(q.question.length > 200 ? q.question.slice(0, 200) + "…" : q.question)}</a>
-      <div class="kc-qm"><span class="tag" style="background:${MCOL[st]}33">${MSTL[st]}</span>${r ? ` ${r.c}✓ ${r.w}✗` : ""}${r && r.due <= now ? ` · <b>revision due</b>` : r ? ` · next ${fdate(r.due)}` : ""}${wt ? ` · last wrong answer: <span class="bad">${esc(wt)}</span>` : ""}${mod === "ce" && typeof cePast === "function" && cePast(q) ? " " + cePastTag(q, true) : ""}</div>${typeof ntLine === "function" ? ntLine(mod, id) : ""}</li>`; }).join("");
-  const ex = []; for (const [mod, id] of f.qs) { const q = msQ(mod, id), e = mod === "gk" ? q.explanation : ((q.notes || {}).explanation || q.explanation); if (e && !ex.includes(e)) ex.push(e); if (ex.length >= 4) break; }
-  const forms = [...f.forms.keys()].filter(x => x !== f.label);
-  const chips = (l, t) => l.length ? `<div class="kc-rel"><span class="faint">${t}</span><div class="kc-chips">${l.map(g => kChip(g)).join("")}</div></div>` : "";
-  const byMod = m => f.qs.filter(x => x[0] === m).map(x => msQ(m, x[1]));
-  const rc = s.rc;
-  $("#kc-step").innerHTML = `
-    <div class="kc-stats"><span><b>${f.qs.length}</b> related question${f.qs.length > 1 ? "s" : ""}</span><span><b>${s.att}</b> attempted</span><span><b>${s.c}</b> correct</span><span><b>${s.w}</b> incorrect</span><span><b>${msP(s.pct)}</b> question mastery</span><span>Revision due: <b>${s.due && s.att ? "Yes (" + s.due + ")" : "No"}</b></span><span><b>${f.past}</b> past question${f.past === 1 ? "" : "s"}</span><span>Status: <b><i class="kc-dot" style="background:${MCOL[s.status]}"></i>${MSTL[s.status]}</b></span><span>Free recall: <b>${KRC[rc.st][0]}</b>${rc.h.length ? ` (${rc.h.length}×)` : ""}</span></div>
-    ${(s.status === "Provisional" || s.status === "Mastered") && rc.last != null && rc.last <= 1 ? `<div class="banner info">You answer these questions correctly with options, but couldn't recall the fact on its own last time.</div>` : ""}
-    <h3>What it answers <span class="faint">(from your question bank)</span></h3><ol class="kc-qs">${qsHtml}</ol>${f.qs.length > 12 ? `<div class="faint">…and ${f.qs.length - 12} more.</div>` : ""}
-    ${forms.length ? `<div class="faint">Also written as: ${forms.slice(0, 5).map(esc).join(" · ")}</div>` : ""}
-    ${ex.length ? `<h3>Explanation <span class="faint">(from your question bank)</span></h3>${ex.map(e => `<p class="kc-ex">${esc(e)}</p>`).join("")}` : ""}
-    ${chips(rel.mention, "Mentioned together in your questions")}${chips(rel.confused, "Often confused with (wrong options next to it)")}${chips(rel.topic, "Same topic — shares rare keywords")}
-    <h3>How well did you recall it?</h3><div class="kc-grade">${KG.map((g, i) => `<button class="btn ${i === 0 ? "kg0" : i === 3 ? "kg3" : ""}" onclick="kGrade(${i})">${g}</button>`).join("")}</div>
-    <div class="row" style="margin-top:10px">${["gk", "ce"].filter(m => byMod(m).length).map(m => `<button class="btn sm" onclick='closeModal();kPractise(${msJ(KCUR.key)},"${m}")'>Practise ${byMod(m).length} ${m === "gk" ? "GK" : "CE"} question${byMod(m).length > 1 ? "s" : ""}</button>`).join("")}</div>
-    <p class="faint" style="margin-top:8px">Recall ratings are kept separately. They schedule your next free recall but never count as a quiz answer or change question mastery.</p>`;
+function kRow(mod, id, i) {
+  const q = msQ(mod, id), r = msRec(mod, id), st = r ? r.status : "New", op = KCUR.open, isOpen = op && op.mod === mod && op.id === id;
+  const k = mod + "-" + String(id).replace(/[^\w-]/g, "_");
+  let body = "";
+  if (isOpen) {
+    const ok = op.chosen && op.chosen === q.answer_key, ans = mod === "gk" ? ansText(q) : ceAns(q);
+    const ex = mod === "gk" ? q.explanation : ((q.notes || {}).explanation || q.explanation);
+    body = `<div class="kq-prac">${(q.options || []).map(o => `<button class="kq-opt ${op.chosen ? (o.key === q.answer_key ? "right" : o.key === op.chosen ? "wrong" : "dim") : ""}" ${op.chosen ? "disabled" : ""} onclick="kAnswer('${o.key}')"><b>${esc(o.key)}</b> ${esc(o.text)}</button>`).join("")}
+      ${op.chosen ? `<div class="fb ${ok ? "good" : "wrong"}" style="margin-top:8px"><div class="h" style="color:${ok ? "var(--ok)" : "var(--bad)"}">${ok ? "Correct" : "Not quite"}</div><div>Answer: <b>${esc(ans)}</b></div>${ex ? `<div class="xl-lab">Explanation</div><div class="muted">${esc(ex)}</div>` : ""}</div>
+        ${lsBar(mod, id, ok ? "right" : "wrong")}${ntBox(mod, id)}
+        <div class="row" style="margin-top:8px">${kNextOf(mod, id) ? `<button class="btn pri sm" onclick="kPrac('${kNextOf(mod, id)[0]}','${kNextOf(mod, id)[1]}')">Next question ▸</button>` : `<span class="faint">That was the last question in this list.</span>`}<button class="btn sm ghost" onclick="KCUR.open=null;kRefresh()">Close practice</button></div>` : `<p class="faint" style="margin:6px 0 0">Choose an answer. It is recorded like any quiz answer.</p>`}</div>`;
+  }
+  return `<div class="kq ${isOpen ? "open" : ""}" id="kq-${k}"><div class="kq-top"><span class="kq-n">${i + 1}</span><div class="kq-stem ${isOpen ? "" : "clamp"}">${esc(q.question)}</div></div>
+    <div class="kq-meta">${mod === "gk" ? "GK" : "CE"} · <span class="kq-dot" style="background:${MCOL[st]}"></span>${MSTL[st]}${r && r.a ? ` · ${r.c}✓ ${r.w}✗` : ""}${r && r.due && r.due <= Date.now() ? " · <b>due</b>" : ""}${mod === "ce" && cePast(q) ? " · " + cePastTag(q, true) : ""}${ntTag(mod, id)}
+      ${isOpen ? "" : `<button class="btn sm kq-go" onclick="kPrac('${mod}','${id}')">Practise ▸</button>`}</div>
+    ${isOpen ? "" : `${lsBar(mod, id)}${ntLine(mod, id)}`}${body}</div>`;
 }
-function kGrade(g) {
-  const k = KCUR.key; (KR.r[k] = KR.r[k] || []).push([Date.now(), g]); if (KR.r[k].length > 30) KR.r[k] = KR.r[k].slice(-30); krSave();
-  toast(KG[g] + " — next free recall " + fdate(kRecall(k).due));
-  if (KCUR.rnd) kRandom(); else { closeModal(); render(); }
+function kNextOf(mod, id) { const l = kQsOf(kBuild().F.get(KCUR.key), KCUR.filter); const i = l.findIndex(x => x[0] === mod && x[1] === id); return l[i + 1] || null; }
+function kPrac(mod, id) { KCUR.open = { mod, id, t0: Date.now(), chosen: null }; kRefresh(true); }
+function kAnswer(key) {
+  const op = KCUR.open; if (!op || op.chosen) return; const q = msQ(op.mod, op.id), ok = key === q.answer_key, ms = Date.now() - op.t0;
+  if (op.mod === "gk") { record(q, ok ? 1 : 0, key, ms, "cloud", false); saveP(); } else { ceRecord(q, ok, key, ms, false); ceSave(); }
+  op.chosen = key; KM.dirty = true; kRefresh();
 }
-function kPractise(key, mod) { const f = kBuild().F.get(key), qs = f.qs.filter(x => x[0] === mod).map(x => msQ(mod, x[1]));
+function kRefresh(scrollToOpen) {
+  const el = document.getElementById("kc-panel"); if (!el) return; const box = el.closest(".modal"), y = box ? box.scrollTop : 0;
+  el.innerHTML = kPanel(); if (box) box.scrollTop = y;
+  if (scrollToOpen) { const o = el.querySelector(".kq.open"); if (o) o.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+}
+function kcOnLS(mod, id) { KM.dirty = true; if (document.getElementById("kc-panel")) kRefresh(); }
+{ const _close = closeModal; closeModal = function () { _close(); if (route === "cloud" && KM.dirty) { KM.dirty = false; render(); } }; }
+function kPractise(key, mod, filter) { const f = kBuild().F.get(key), qs = kQsOf(f, filter || "all").filter(x => x[0] === mod).map(x => msQ(mod, x[1]));
+  if (!qs.length) { toast("No questions in this list."); return; }
   if (mod === "gk") startQuiz({ label: "Knowledge Cloud — " + f.label, count: qs.length, explain: "now", negative: 0, time: 0, mode: "cloud" }, qs);
   else ceBegin({ label: "Knowledge Cloud — " + f.label, explain: "now", time: 0, neg: 0, mode: "cloud" }, qs); }
 function krMerge(X) { if (!X || !X.r) return; for (const [k, h] of Object.entries(X.r)) { const seen = new Set((KR.r[k] || []).map(x => x[0])); KR.r[k] = [...(KR.r[k] || []), ...h.filter(x => !seen.has(x[0]))].sort((a, b) => a[0] - b[0]); } krSave(); }
@@ -2669,7 +2784,7 @@ function kmLayout(list) {
   for (const x of list) { const g = x.f.main; let o = G.get(g); if (!o) G.set(g, o = { key: g, label: kmLab(g), mod: g.split(":")[0], kids: [] }); o.kids.push({ f: x.f, s: x.s, r: kmRad(x.f, x.s) }); }
   const groups = [...G.values()];
   for (const g of groups) { g.kids.sort((a, b) => b.r - a.r); g.r = kmPack(g.kids) + 6; g.n = g.kids.length;
-    const c = Object.fromEntries(KORDER.map(k => [k, 0])); for (const k of g.kids) c[k.s.status]++; g.cnt = c; }
+    const c = Object.fromEntries(KORDER.map(k => [k, 0])), q = { confident: 0, revise: 0, dontknow: 0, attempted: 0, unseen: 0 }; for (const k of g.kids) { c[k.s.status]++; for (const x in q) q[x] += k.s.cat[x]; } g.cnt = c; g.cat = q; g.nq = Object.values(q).reduce((a, b) => a + b, 0); }
   groups.sort((a, b) => b.r - a.r); const R = kmPack(groups);
   const nodes = []; for (const g of groups) for (const k of g.kids) { k.x += g.x; k.y += g.y; k.g = g; nodes.push(k); }
   return { groups, nodes, R };
@@ -2706,6 +2821,11 @@ function kmZoom(f, sx, sy) { sx = sx == null ? KM.w / 2 : sx; sy = sy == null ? 
   KM.tx = sx - (sx - KM.tx) * (k / KM.k); KM.ty = sy - (sy - KM.ty) * (k / KM.k); KM.k = k; kmDraw(); }
 function kmFitText(ctx, t, maxW) { if (ctx.measureText(t).width <= maxW) return t; let lo = 0, hi = t.length;
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(t.slice(0, m) + "…").width <= maxW) lo = m; else hi = m - 1; } return lo ? t.slice(0, lo) + "…" : ""; }
+function kmParts(s) {   // [colour, count] per question status, largest first
+  const byLS = (KR.ui.colour || "ls") === "ls", src = byLS ? s.cat : s.n, col = byLS ? LSCOL : MCOL, out = [];
+  for (const k of (byLS ? ["confident", "revise", "dontknow", "attempted", "unseen"] : KORDER)) if (src[k]) out.push([col[k], src[k]]);
+  return out.sort((a, b) => b[1] - a[1]);
+}
 function kmDraw(fade) {
   const { ctx, L, k, tx, ty, dpr, w, h } = KM; if (!ctx || !L) return;
   const alpha = fade == null ? 1 : Math.min(1, 0.25 + fade);
@@ -2717,25 +2837,30 @@ function kmDraw(fade) {
     ctx.lineWidth = 1; ctx.strokeStyle = g === (KM.hover && KM.hover.g) ? "rgba(36,64,120,.35)" : "rgba(36,64,120,.12)"; ctx.stroke(); }
   // facts
   for (const n of L.nodes) { const [x, y] = S(n.x, n.y), r = n.r * k; if (!vis(x, y, r)) continue;
-    const col = MCOL[n.s.status];
+    const parts = kmParts(n.s), col = parts[0][0], rr = Math.max(0.5, r - (r > 4 ? 0.6 : 0));
     if (r < 1.2) { ctx.fillStyle = col; ctx.fillRect(x - 1, y - 1, 2, 2); continue; }
-    ctx.beginPath(); ctx.arc(x, y, Math.max(0.5, r - (r > 4 ? 0.6 : 0)), 0, 7); ctx.fillStyle = col; ctx.fill();
+    if (parts.length === 1 || r < 3) { ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fillStyle = col; ctx.fill(); }
+    else { const tot = parts.reduce((a, p) => a + p[1], 0); let a0 = -Math.PI / 2;   // one slice per question status: a node is never shown as one status
+      for (const [c, v] of parts) { const a1 = a0 + v / tot * Math.PI * 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, rr, a0, a1); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); a0 = a1; }
+      if (r > 8) { ctx.lineWidth = Math.min(1.5, r * 0.04); ctx.strokeStyle = "rgba(255,255,255,.7)"; a0 = -Math.PI / 2; for (const [, v] of parts) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + rr * Math.cos(a0), y + rr * Math.sin(a0)); ctx.stroke(); a0 += v / tot * Math.PI * 2; } }
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); }
     if (n.f.past && r > 3) { ctx.lineWidth = Math.max(1, Math.min(2.2, r * 0.07)); ctx.strokeStyle = "rgba(201,162,39,.85)"; ctx.stroke(); }
     if (n === KM.hover) { ctx.lineWidth = 2.5; ctx.strokeStyle = "#111"; ctx.stroke(); }
-    const rc = n.s.rc.st; if (rc !== "none" && r > 6) { ctx.beginPath(); ctx.arc(x + r * 0.62, y - r * 0.62, Math.max(2.5, r * 0.16), 0, 7); ctx.fillStyle = KRC[rc][1]; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "#fff"; ctx.stroke(); }
     if (r >= 15) { const fs = Math.min(26, Math.max(9, r * 0.34)); ctx.font = `${r > 34 ? 600 : 500} ${fs}px system-ui, "Noto Sans Devanagari", sans-serif`;
-      ctx.fillStyle = kmInk(n.s.status); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const light = col === LSCOL.unseen || col === LSCOL.attempted || col === MCOL.New || col === MCOL.Learning; ctx.fillStyle = light ? "#1d2a3f" : "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if (!light || parts.length > 1) { ctx.lineJoin = "round"; ctx.lineWidth = Math.max(2, fs * 0.22); ctx.strokeStyle = light ? "rgba(255,255,255,.75)" : "rgba(20,28,44,.45)"; }
       const words = n.f.label, maxW = r * 1.7, t1 = kmFitText(ctx, words, maxW);
-      if (t1 === words || r < 30) ctx.fillText(t1, x, y);
+      const put = (t, yy) => { if (!light || parts.length > 1) ctx.strokeText(t, x, yy); ctx.fillText(t, x, yy); };
+      if (t1 === words || r < 30) put(t1, y);
       else { // two lines for big bubbles
         const sp = words.lastIndexOf(" ", Math.floor(words.length / 2) + 6), a = sp > 0 ? words.slice(0, sp) : words, b = sp > 0 ? words.slice(sp + 1) : "";
-        ctx.fillText(kmFitText(ctx, a, maxW), x, y - fs * 0.58); ctx.fillText(kmFitText(ctx, b, maxW), x, y + fs * 0.58); } } }
+        put(kmFitText(ctx, a, maxW), y - fs * 0.58); put(kmFitText(ctx, b, maxW), y + fs * 0.58); } } }
   // subject names: centred when zoomed out, on the cluster's rim when zoomed in; one label card with the count under the name
   for (const g of L.groups) { const [x, y] = S(g.x, g.y), r = g.r * k; if (!vis(x, y, r) || r < 22) continue;
     const big = r > 170, fs = big ? 15 : Math.max(r < 34 ? 9.5 : 11, Math.min(16, r / 7)), two = !big && r > 70, fs2 = Math.max(10, fs - 3);
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.font = `700 ${fs}px system-ui, "Noto Sans Devanagari", sans-serif`; const t = kmFitText(ctx, g.label, r * 1.8); let tw = ctx.measureText(t).width;
-    const pm = g.cnt.Mastered / g.n, sub = `${msN(g.n)} facts${pm ? " · " + msP(pm) + " mastered" : ""}`;
+    const byLS = (KR.ui.colour || "ls") === "ls", pm = byLS ? g.cat.confident / (g.nq || 1) : g.cnt.Mastered / g.n, sub = `${msN(g.n)} facts${pm ? " · " + msP(pm) + (byLS ? " known" : " mastered") : ""}`;
     if (two) { ctx.font = `500 ${fs2}px system-ui, sans-serif`; tw = Math.max(tw, ctx.measureText(sub).width); }
     const hh = two ? fs * 1.25 + fs2 * 1.35 + 6 : fs * 1.7, ly = big ? y - r + 16 : y, top = ly - (two ? hh / 2 : fs * 0.85);
     ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - tw / 2 - 8, top, tw + 16, hh, 9) : ctx.rect(x - tw / 2 - 8, top, tw + 16, hh); ctx.fill();
@@ -2752,8 +2877,8 @@ function kmPick(sx, sy) {
   return {};
 }
 function kmTip(n, sx, sy, g) { const t = document.getElementById("km-tip"); if (!t) return; if (!n && !g) { t.hidden = true; return; }
-  if (!n) { const c = g.cnt; t.innerHTML = `<b>${esc(g.label)}</b><span>${msN(g.n)} facts · ${g.mod === "gk" ? "General Knowledge" : "Computer Engineer"}</span><span class="km-bar">${KORDER.map(k => c[k] ? `<i style="flex:${c[k]};background:${MCOL[k]}" title="${MSTL[k]}"></i>` : "").join("")}</span><span class="faint">${KORDER.filter(k => c[k]).map(k => `${MSTL[k]} ${msN(c[k])}`).join(" · ")}</span><span class="faint">Click to zoom in</span>`; }
-  else { const s = n.s; t.innerHTML = `<b>${esc(n.f.label)}</b><span>${n.f.qs.length} question${n.f.qs.length > 1 ? "s" : ""} · ${esc(MSTL[s.status])}${n.f.past ? " · ★ past exam" : ""}${s.due && s.att ? " · revision due" : ""}</span><span class="faint">${esc(n.g.label)}${s.rc.st !== "none" ? " · " + KRC[s.rc.st][0] : ""}</span>`; }
+  if (!n) { const c = g.cat, K = ["confident", "revise", "dontknow", "attempted", "unseen"]; t.innerHTML = `<b>${esc(g.label)}</b><span>${msN(g.n)} facts · ${msN(g.nq)} questions · ${g.mod === "gk" ? "General Knowledge" : "Computer Engineer"}</span><span class="km-bar">${K.map(k => c[k] ? `<i style="flex:${c[k]};background:${LSCOL[k]}"></i>` : "").join("")}</span><span class="faint">${K.filter(k => c[k]).map(k => `${LSCAT[k]} ${msN(c[k])}`).join(" · ")}</span><span class="faint">Click to zoom in</span>`; }
+  else { const s = n.s, c = s.cat; t.innerHTML = `<b>${esc(n.f.label)}</b><span>${n.f.qs.length} question${n.f.qs.length > 1 ? "s" : ""}${n.f.past ? " · ★ past exam" : ""}${s.due && s.att ? " · revision due" : ""}</span><span class="km-bar">${["confident", "revise", "dontknow", "attempted", "unseen"].map(k => c[k] ? `<i style="flex:${c[k]};background:${LSCOL[k]}"></i>` : "").join("")}</span><span class="faint">${["confident", "revise", "dontknow", "attempted", "unseen"].filter(k => c[k]).map(k => `${LSCAT[k]} ${c[k]}`).join(" · ")}</span><span class="faint">${esc(n.g.label)}</span>`; }
   t.hidden = false; const tw = t.offsetWidth, th = t.offsetHeight; t.style.left = Math.max(4, Math.min(KM.w - tw - 4, sx + 14)) + "px"; t.style.top = Math.max(4, sy - th - 12 < 0 ? sy + 18 : sy - th - 12) + "px"; }
 function kmBind(cv) {
   if (cv._kmb) return; cv._kmb = 1; const P = new Map(); let drag = null, pinch = null, moved = 0;
@@ -2789,6 +2914,19 @@ function kmBind(cv) {
   .km-tip b{font-size:15px;overflow-wrap:anywhere}.km-bar{display:flex;height:7px;border-radius:4px;overflow:hidden;margin:3px 0;min-width:180px}.km-bar i{display:block}.km-tip .faint{color:#b9c3d6}
   .km-hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:#5a6475;background:rgba(255,255,255,.85);padding:4px 8px;border-radius:8px;pointer-events:none}
   .km-count{position:absolute;left:12px;top:10px;font-size:13px;color:#203a6b;background:rgba(255,255,255,.9);padding:5px 10px;border-radius:9px;pointer-events:none;font-weight:600}
+  .kc-sum{text-align:center;color:var(--muted);font-size:14px;margin:-4px 0 10px}.kc-fact.hid{color:var(--muted);font-size:18px;font-weight:500;filter:none;letter-spacing:0}
+  .kc-filt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.kc-filt button{border:1px solid var(--line);background:#fff;border-radius:16px;padding:5px 11px;font:inherit;font-size:13px;cursor:pointer}
+  .kc-filt button.on{background:#203a6b;color:#fff;border-color:#203a6b}.kc-filt em{font-style:normal;opacity:.7;margin-left:3px}
+  .kq-list{display:grid;gap:8px;margin-top:6px}.kq{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}.kq.open{border-color:#8fb0e6;box-shadow:0 0 0 3px #8fb0e622}
+  .kq-top{display:flex;gap:10px;align-items:flex-start}.kq-n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:12px;font-weight:700;color:#445}
+  .kq-stem{font-size:16px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}.kq-stem.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .kq-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 0 34px;font-size:12.5px;color:var(--muted)}.kq-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px}
+  .kq-go{margin-left:auto}.kq .ls-bar{margin:8px 0 0 34px;padding:6px 8px}.kq .nt-line{margin-left:34px}
+  .kq-prac{margin:10px 0 0 34px;display:grid;gap:6px}.kq-opt{text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 12px;font:inherit;font-size:15px;cursor:pointer}
+  .kq-opt:hover:not([disabled]){border-color:#8fb0e6;background:#f5f8fd}.kq-opt b{display:inline-block;width:22px;color:#203a6b}.kq-opt.right{background:#e6f4ea;border-color:#2e9e5b}.kq-opt.wrong{background:#fdecea;border-color:#d9534f}.kq-opt.dim{opacity:.6}
+  .kq-prac .ls-bar,.kq-prac .nt-box{margin-left:0}.kc-more{margin-top:14px}.kc-more summary{cursor:pointer;color:#203a6b;font-weight:600}
+  .kc-legrow{align-items:flex-start;gap:8px;flex-wrap:wrap}.kc-colour{margin:0;align-items:center}.kc-colour .faint{font-size:12.5px;margin-right:4px}
+  @media (max-width:640px){.kq-meta,.kq .ls-bar,.kq .nt-line,.kq-prac{margin-left:0}.kq-go{margin-left:0}}
   .kc-leg .km-past{display:inline-block;width:12px;height:12px;border-radius:50%;border:2.5px solid #c9a227;background:#cfd6e3;vertical-align:-2px}
   @media (max-width:640px){.km-wrap{height:auto;min-height:0;aspect-ratio:1/1.12}.km-hint{display:none}}`;
   const el = document.createElement("style"); el.textContent = css; document.head.appendChild(el);
