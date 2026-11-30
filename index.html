@@ -2627,7 +2627,7 @@ function vCloud() {
   setTimeout(() => kmMount(list), 0);
   const modes = [["all", "All"], ["unseen", "Unseen"], ["confident", "Known confidently"], ["revise", "Need revision"], ["dontknow", "Don't know"], ["weak", "Weak"], ["mastered", "Mastered"], ["past", "Past questions"]];
   if (!modes.some(x => x[0] === (u.mode || "all"))) u.mode = "all";
-  const byLS = (u.colour || "ls") === "ls", gkN = kViewCount("gk", list), ceN = kViewCount("ce", list), catNow = ["unseen", "confident", "revise", "dontknow"].includes(u.mode) ? LSCAT[u.mode].toLowerCase() + " " : "";
+  const gkN = kViewCount("gk", list), ceN = kViewCount("ce", list), catNow = ["unseen", "confident", "revise", "dontknow"].includes(u.mode) ? LSCAT[u.mode].toLowerCase() + " " : "";
   return `<h1>Knowledge Cloud</h1><p class="sub">Bottom-up recall: start from an answer, remember what it means, then reveal it and follow the connections. Bubble size = how often a fact is asked (more for past-exam and weak facts); colour = your mastery of its questions.</p>
   <section class="block kc-top">
     <div class="kc-tools"><input id="kq" class="kc-search" type="search" placeholder="Search answers, names, numbers, terms — e.g. Everest, TCP, 1951" value="${esc(u.q || "")}" onkeydown="if(event.key==='Enter')kSet('q',this.value)" onsearch="kSet('q',this.value)">
@@ -2635,9 +2635,8 @@ function vCloud() {
       <select onchange="kSet('subj',this.value)"><option value="">All subjects</option>${kSubjOpts()}</select>
       <button class="btn pri" onclick="kRandom()">Random recall</button></div>
     <div class="ms-tabs" style="margin:10px 0 4px">${modes.map(([k, l]) => `<button class="${(u.mode || "all") === k ? "on" : ""}" onclick="kSet('mode','${k}')">${l}</button>`).join("")}</div>
-    <div class="spread kc-legrow"><div class="ms-legend kc-leg">${byLS ? ["confident", "revise", "dontknow", "attempted", "unseen"].map(k => `<span><i style="background:${LSCOL[k]}"></i>${LSCAT[k]}</span>`).join("") : KORDER.map(k => `<span><i style="background:${MCOL[k]}"></i>${MSTL[k]}</span>`).join("")}<span><i class="km-past"></i> past exam</span></div>
-      <div class="ms-tabs kc-colour"><span class="faint">Colour by</span><button class="${byLS ? "on" : ""}" onclick="kSet('colour','ls')">Your status</button><button class="${byLS ? "" : "on"}" onclick="kSet('colour','mastery')">Mastery</button></div></div>
-    <p class="faint" style="margin:4px 0 0">Each bubble is one answer; its slices are the questions that share it, so one fact can be partly known and partly not.</p>
+    <div class="ms-legend kc-leg">${KORDER.map(k => `<span><i style="background:${MCOL[k]}"></i>${MSTL[k]}</span>`).join("")}<span><i class="km-past"></i> past exam</span></div>
+    <p class="faint" style="margin:4px 0 0">Bubble colour = your overall status for that answer. Open a bubble to see and set each question's own status.</p>
     <div class="row" style="margin-top:8px">${gkN ? `<button class="btn sm" onclick="kReviseView('gk')">Revise ${gkN > 50 ? "50 of " : ""}${msN(gkN)} ${catNow}GK question${gkN > 1 ? "s" : ""} in this view</button>` : ""}${ceN ? `<button class="btn sm" onclick="kReviseView('ce')">Revise ${ceN > 50 ? "50 of " : ""}${msN(ceN)} ${catNow}CE question${ceN > 1 ? "s" : ""} in this view</button>` : ""}</div>
     ${list.length ? `<div id="km-wrap" class="km-wrap" style="margin-top:10px"><canvas aria-label="Knowledge map: ${list.length} facts grouped by subject" role="img"></canvas>
       <div class="km-count">${msN(list.length)} fact${list.length === 1 ? "" : "s"} · ${new Set(list.map(x => x.f.main)).size} subjects</div>
@@ -2821,11 +2820,7 @@ function kmZoom(f, sx, sy) { sx = sx == null ? KM.w / 2 : sx; sy = sy == null ? 
   KM.tx = sx - (sx - KM.tx) * (k / KM.k); KM.ty = sy - (sy - KM.ty) * (k / KM.k); KM.k = k; kmDraw(); }
 function kmFitText(ctx, t, maxW) { if (ctx.measureText(t).width <= maxW) return t; let lo = 0, hi = t.length;
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(t.slice(0, m) + "…").width <= maxW) lo = m; else hi = m - 1; } return lo ? t.slice(0, lo) + "…" : ""; }
-function kmParts(s) {   // [colour, count] per question status, largest first
-  const byLS = (KR.ui.colour || "ls") === "ls", src = byLS ? s.cat : s.n, col = byLS ? LSCOL : MCOL, out = [];
-  for (const k of (byLS ? ["confident", "revise", "dontknow", "attempted", "unseen"] : KORDER)) if (src[k]) out.push([col[k], src[k]]);
-  return out.sort((a, b) => b[1] - a[1]);
-}
+function kmParts(s) { return [[MCOL[s.status], 1]]; }   // one colour per bubble: the fact's overall status
 function kmDraw(fade) {
   const { ctx, L, k, tx, ty, dpr, w, h } = KM; if (!ctx || !L) return;
   const alpha = fade == null ? 1 : Math.min(1, 0.25 + fade);
@@ -2860,7 +2855,7 @@ function kmDraw(fade) {
     const big = r > 170, fs = big ? 15 : Math.max(r < 34 ? 9.5 : 11, Math.min(16, r / 7)), two = !big && r > 70, fs2 = Math.max(10, fs - 3);
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.font = `700 ${fs}px system-ui, "Noto Sans Devanagari", sans-serif`; const t = kmFitText(ctx, g.label, r * 1.8); let tw = ctx.measureText(t).width;
-    const byLS = (KR.ui.colour || "ls") === "ls", pm = byLS ? g.cat.confident / (g.nq || 1) : g.cnt.Mastered / g.n, sub = `${msN(g.n)} facts${pm ? " · " + msP(pm) + (byLS ? " known" : " mastered") : ""}`;
+    const pm = g.cnt.Mastered / g.n, sub = `${msN(g.n)} facts${pm ? " · " + msP(pm) + " mastered" : ""}`;
     if (two) { ctx.font = `500 ${fs2}px system-ui, sans-serif`; tw = Math.max(tw, ctx.measureText(sub).width); }
     const hh = two ? fs * 1.25 + fs2 * 1.35 + 6 : fs * 1.7, ly = big ? y - r + 16 : y, top = ly - (two ? hh / 2 : fs * 0.85);
     ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - tw / 2 - 8, top, tw + 16, hh, 9) : ctx.rect(x - tw / 2 - 8, top, tw + 16, hh); ctx.fill();
