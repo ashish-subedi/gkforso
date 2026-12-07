@@ -413,8 +413,8 @@ function record(q, result, chosen, ms, mode, unsure, at) {
     }
   }
   s.status = s.a ? computeStatus(s) : undefined;
-  P.log.push([q.id, at && at <= now ? at : now, result, chosen || "", ms || 0, mode, unsure ? 1 : 0]);
-  if (P.log.length > 60000) P.log = P.log.slice(-50000);
+  P.log.push([q.id, at && at <= now ? at : now, result, chosen || "", ms || 0, mode, unsure ? 1 : 0, typeof SESSION !== "undefined" && SESSION && SESSION.id ? SESSION.id : ""]);   // [7] = quiz session id (since 2026-12-05)
+  if (P.log.length > 60000) { if (typeof gmTrim === "function") gmTrim("gk", P.log.slice(0, P.log.length - 50000)); P.log = P.log.slice(-50000); }
 }
 const forgetRisk = id => { const s = P.q[id]; return (!s || !s.a || !s.st || !s.iv) ? 0 : (Date.now() - s.lc) / (s.iv * DAY); };
 
@@ -456,7 +456,7 @@ function subjectsPresent() {
 
 // ------------------------------------------------------------------ navigation
 // [key, label, icon, shown in the mobile tab bar]
-const NAV_GROUPS = [["Practice", [["dash", "Home", "⌂", 1], ["mastery", "Mastery", "◉", 1], ["cloud", "Knowledge Cloud", "☁", 1], ["habit", "Daily goal", "◎", 0], ["quiz", "Quiz Centre", "✎", 1], ["revise", "Revision", "↻", 1], ["mistakes", "Mistake Book", "✕", 0], ["notes", "My Notes", "✍", 0]]],
+const NAV_GROUPS = [["Practice", [["dash", "Home", "⌂", 1], ["mastery", "Mastery", "◉", 1], ["perf", "Performance", "▲", 0], ["cloud", "Knowledge Cloud", "☁", 1], ["habit", "Daily goal", "◎", 0], ["quiz", "Quiz Centre", "✎", 1], ["revise", "Revision", "↻", 1], ["mistakes", "Mistake Book", "✕", 0], ["notes", "My Notes", "✍", 0]]],
   ["Library", [["bank", "Question Bank", "☰", 0], ["cats", "Categories", "▦", 0], ["analytics", "Analytics", "▤", 0]]],
   ["Manage", [["imports", "Import Centre", "⇣", 0], ["review", "Review Required", "⚑", 0], ["settings", "Settings", "⚙", 0]]]];
 const PUBLIC = !!(DATA.meta && DATA.meta.public);
@@ -488,8 +488,8 @@ function closeMenu() { $("#menu-root").innerHTML = ""; }
 document.addEventListener("click", e => { if (!e.target.closest(".more-menu")) closeMenu(); });
 function render() {
   renderNav();
-  const V = { mastery: vMastery, cloud: vCloud, notes: vNotes, home: vHome, ce_dash: vCeDash, ce_practice: vCePractice, ce_session: vCeSession, ce_results: vCeResults, ce_subjects: vCeSubjects, ce_subject: vCeSubject, ce_progress: vCeProgress, ce_attempted: vCeAttempted, ce_revise: vCeRevise, ce_past: vCePast, ce_past_stats: vCePastStats, ce_bank: vCeBank, ce_analytics: vCeAnalytics, ce_import: vCeImport, habit: vHabit, dash: vDash, quiz: vQuiz, session: vSession, results: vResults, revise: vRevise, bank: vBank, cats: vCats, cat: vCat, mistakes: vMistakes, analytics: vAnalytics, imports: vImports, review: vReview, settings: vSettings };
-  $("#app").innerHTML = (WARN && !isCE(route) ? `<div class="banner">${esc(WARN)}</div>` : "") + (typeof msWrap === "function" ? msWrap(route, (V[route] || vDash)()) : (V[route] || vDash)());
+  const V = { perf: typeof vPerf === "function" ? vPerf : vDash, ce_perf: typeof vPerf === "function" ? vPerf : vDash, mastery: vMastery, cloud: vCloud, notes: vNotes, home: vHome, ce_dash: vCeDash, ce_practice: vCePractice, ce_session: vCeSession, ce_results: vCeResults, ce_subjects: vCeSubjects, ce_subject: vCeSubject, ce_progress: vCeProgress, ce_attempted: vCeAttempted, ce_revise: vCeRevise, ce_past: vCePast, ce_past_stats: vCePastStats, ce_bank: vCeBank, ce_analytics: vCeAnalytics, ce_import: vCeImport, habit: vHabit, dash: vDash, quiz: vQuiz, session: vSession, results: vResults, revise: vRevise, bank: vBank, cats: vCats, cat: vCat, mistakes: vMistakes, analytics: vAnalytics, imports: vImports, review: vReview, settings: vSettings };
+  $("#app").innerHTML = (WARN && !isCE(route) ? `<div class="banner">${esc(WARN)}</div>` : "") + (typeof gmWrap === "function" ? gmWrap(route, typeof msWrap === "function" ? msWrap(route, (V[route] || vDash)()) : (V[route] || vDash)()) : (typeof msWrap === "function" ? msWrap(route, (V[route] || vDash)()) : (V[route] || vDash)()));
   if (afterRender) { const f = afterRender; afterRender = null; f(); }
   if (typeof hAnimate === "function") hAnimate();
 }
@@ -697,7 +697,7 @@ function vSession() {
     return `<button class="${c} ${j === S.i ? "cur" : ""} ${x.review ? "rev" : ""}" onclick="jump(${j})" aria-label="Question ${j + 1}">${j + 1}</button>`; }).join("");
   afterRender = startTick;
   return `<div class="qwrap">
-  <div class="qtop"><span class="ctx">${esc(S.cfg.label)}</span><span class="pos">· Question ${S.i + 1} of ${n}</span><span style="flex:1"></span><span class="qtimer" id="timer" style="${S.deadline ? "" : "display:none"}"></span><button class="btn sm ghost" onclick="exitQuiz()">Exit</button></div>
+  <div class="qtop"><span class="ctx">${esc(S.cfg.label)}</span><span class="pos">· Question ${S.i + 1} of ${n}</span>${typeof gmLive === "function" ? gmLive("gk") : ""}<span style="flex:1"></span><span class="qtimer" id="timer" style="${S.deadline ? "" : "display:none"}"></span><button class="btn sm ghost" onclick="exitQuiz()">Exit</button></div>
   <div class="qprog"><i style="width:${Math.round(100 * answered / n)}%"></i></div>
   <div class="qcard">
   <div class="spread" style="margin-bottom:8px"><div class="qno">Question ${S.i + 1}</div><div class="qmeta" style="margin:0">${lsTag("gk", q.id)}${ntTag("gk", q.id)}<span class="tag">${esc(topicLabel(q.primary_category))}</span>${it.review ? `<span class="tag warn">Marked for review</span>` : ""}</div></div>
@@ -1045,6 +1045,7 @@ function exportAll() { const now = Date.now(), out = { format: "psc-progress-all
   if (typeof MS !== "undefined" && MS) out.mastery = MS;
   if (typeof KR !== "undefined" && KR) out.recall = KR;
   if (typeof VQ !== "undefined" && VQ && Object.keys(VQ.items).length) out.vq = { items: VQ.items };
+  if (typeof gmExport === "function") out.history = gmExport();
   dl(`psc_progress_all_${dayKey(now)}.json`, JSON.stringify(out)); toast("All progress downloaded (both modules)"); render(); }
 const exportProgress = exportAll;
 function gkMerge(X) { if (!X || !X.q || !X.log) return -1;
@@ -1056,7 +1057,7 @@ function gkMerge(X) { if (!X || !X.q || !X.log) return -1;
   Object.assign(P.reports, X.reports || {}); ntMerge("gk", X.notes); lsMerge("gk", X.ls); saveP(); return add; }
 function importAll(file) { if (!file) return; file.text().then(t => { let X; try { X = JSON.parse(t); } catch (e) { toast("Not a valid JSON file."); return; }
   let gk = -1, ce = false;
-  if (X.format === "psc-progress-all") { gk = gkMerge(X.gk); if (X.ce && typeof ceMerge === "function") ce = ceMerge(X.ce); if (X.habit && typeof hMerge === "function") hMerge(X.habit); if (X.mastery && typeof msMerge === "function") msMerge(X.mastery); if (X.recall && typeof krMerge === "function") krMerge(X.recall); if (X.vq && typeof vqMerge === "function") vqMerge(X.vq.items); }
+  if (X.format === "psc-progress-all") { gk = gkMerge(X.gk); if (X.ce && typeof ceMerge === "function") ce = ceMerge(X.ce); if (X.habit && typeof hMerge === "function") hMerge(X.habit); if (X.mastery && typeof msMerge === "function") msMerge(X.mastery); if (X.recall && typeof krMerge === "function") krMerge(X.recall); if (X.vq && typeof vqMerge === "function") vqMerge(X.vq.items); if (X.history && typeof gmMerge === "function") gmMerge(X.history); }
   else if (X.module === "computer_engineer") { if (typeof ceMerge === "function") ce = ceMerge(X); }
   else gk = gkMerge(X);
   if (gk < 0 && !ce) { toast("That isn't a progress file from this app."); return; }
@@ -1116,7 +1117,7 @@ function ceRecord(q, ok, chosen, ms, unsure, at) {
   const s = CP.q[q.id] || (CP.q[q.id] = { a: 0, c: 0, w: 0, st: 0, lr: null, la: 0, un: 0 });
   s.a++; if (ok) { s.c++; s.st++; } else { s.w++; s.st = 0; } s.lr = ok ? 1 : 0; s.la = Date.now(); if (unsure) s.un++;
   ceSchedule(s, ok, unsure);
-  const now = Date.now(); CP.log.push([q.id, at && at <= now ? at : now, ok ? 1 : 0, chosen, Math.round(ms), unsure ? 1 : 0]);
+  const now = Date.now(); CP.log.push([q.id, at && at <= now ? at : now, ok ? 1 : 0, chosen, Math.round(ms), unsure ? 1 : 0, CES && CES.id ? CES.id : ""]);   // [6] = session id (since 2026-12-05)
 }
 // spaced revision: same intervals as the GK module (Settings → steps / first correct / wrong delay)
 function ceSteps() { const S = (typeof P !== "undefined" && P.settings) || {}; return { steps: S.steps || [2, 7, 15, 30, 60], first: S.firstCorrect || 4, wrong: S.wrongDelayMin || 10 }; }
@@ -1252,7 +1253,7 @@ function ceSubjects() {
 const ceTopics = qs => { const m = new Map(); for (const q of qs) { const t = q.topic || "General"; if (!m.has(t)) m.set(t, []); m.get(t).push(q); } return [...m.entries()].sort((a, b) => b[1].length - a[1].length); };
 
 // ------------------------------------------------------------------ CE nav
-const CE_NAV = [["Practice", [["ce_dash", "Home", "⌂", 1], ["mastery", "Mastery", "◉", 0], ["cloud", "Knowledge Cloud", "☁", 0], ["habit", "Daily goal", "◎", 0], ["ce_practice", "Practice", "✎", 1], ["ce_past", "Past Questions", "★", 1], ["ce_revise", "Revision Centre", "↻", 1], ["ce_attempted", "Attempted & weak", "◐", 0], ["ce_progress", "Progress", "◔", 0], ["notes", "My Notes", "✍", 0]]],
+const CE_NAV = [["Practice", [["ce_dash", "Home", "⌂", 1], ["mastery", "Mastery", "◉", 0], ["ce_perf", "Performance", "▲", 0], ["cloud", "Knowledge Cloud", "☁", 0], ["habit", "Daily goal", "◎", 0], ["ce_practice", "Practice", "✎", 1], ["ce_past", "Past Questions", "★", 1], ["ce_revise", "Revision Centre", "↻", 1], ["ce_attempted", "Attempted & weak", "◐", 0], ["ce_progress", "Progress", "◔", 0], ["notes", "My Notes", "✍", 0]]],
   ["Library", [["ce_bank", "Question Bank", "☰", 0], ["ce_subjects", "Subjects", "▦", 0], ["ce_analytics", "Analytics", "▤", 0], ["ce_past_stats", "Past-question stats", "▥", 0]]],
   ["Manage", [["ce_import", "Add questions", "⇣", 0]]]];
 const isCE = r => String(r).startsWith("ce_") || (r === "mastery" && typeof MS !== "undefined" && MS.tab === "ce") || (r === "cloud" && typeof KR !== "undefined" && KR.ui.bank === "ce") || (r === "notes" && typeof NT_UI !== "undefined" && NT_UI.bank === "ce");
@@ -1367,7 +1368,7 @@ function ceQuick(mode, n, subj) {
 let CES = null, CETICK = null;
 function ceBegin(cfg, qs) {
   if (!qs.length) { toast("No questions match."); return; }
-  CES = { cfg, i: 0, t0: Date.now(), t: Date.now(), deadline: cfg.time ? Date.now() + cfg.time * MIN : 0,
+  CES = { id: "C" + Date.now(), cfg, i: 0, t0: Date.now(), t: Date.now(), deadline: cfg.time ? Date.now() + cfg.time * MIN : 0,
     items: qs.map(q => ({ id: q.id, order: shuffle(q.options.map(o => o.key)), chosen: null, locked: false, ms: 0, unsure: false, review: false })) };
   go("ce_session");
 }
@@ -1406,7 +1407,7 @@ function vCeSession() {
     return `<button class="${c} ${j === S.i ? "cur" : ""} ${x.review ? "rev" : ""}" onclick="ceJump(${j})" aria-label="Question ${j + 1}">${j + 1}</button>`; }).join("");
   afterRender = ceStartTick;
   return `<div class="qwrap">
-  <div class="qtop"><span class="ctx">${esc(S.cfg.label)}</span><span class="pos">· Question ${S.i + 1} of ${n}</span><span style="flex:1"></span><span class="qtimer" id="cetimer" style="${S.deadline ? "" : "display:none"}"></span><button class="btn sm ghost" onclick="ceExit()">Exit</button></div>
+  <div class="qtop"><span class="ctx">${esc(S.cfg.label)}</span><span class="pos">· Question ${S.i + 1} of ${n}</span>${typeof gmLive === "function" ? gmLive("ce") : ""}<span style="flex:1"></span><span class="qtimer" id="cetimer" style="${S.deadline ? "" : "display:none"}"></span><button class="btn sm ghost" onclick="ceExit()">Exit</button></div>
   <div class="qprog"><i style="width:${Math.round(100 * answered / n)}%"></i></div>
   <div class="qcard">
     <div class="spread" style="margin-bottom:8px"><div class="qno">Question ${S.i + 1}</div><div class="qmeta" style="margin:0">${lsTag("ce", q.id)}${ntTag("ce", q.id)}${cePastTag(q)}<span class="tag">${esc(ceSubjLabel(q.subject))}</span>${q.topic ? `<span class="tag">${esc(q.topic)}</span>` : ""}${q.local ? `<span class="tag warn">Imported on this device</span>` : ""}${it.review ? `<span class="tag warn">Marked for review</span>` : ""}</div></div>
@@ -3120,6 +3121,257 @@ function vqSettings() {
     <p class="faint">Marks are sent to the studio automatically while it is running on this computer (your browser may ask once to allow access to local network devices — allow it). They are also saved in “Download all progress”, which the studio can load in its Video queue tab.</p>` : ""}</section>`;
 }
 if (VQ.on) setTimeout(() => vqSync(true), 1500);
+
+// =====================================================================================
+// Performance & streaks (v2, 2026-12-05) — question practice only (General Knowledge, and the
+// Computer Engineer module with its own numbers); never the video studio.
+//
+// 1) Live indicator in the quiz header: THIS SESSION only — accuracy and 🔥 correct streak,
+//    wrong streak when it reaches 2, a quiet note at 5 / 10 / 20 / 30… in a row.
+// 2) Performance dashboard (route "perf"): everything ever answered, historical + tracked.
+// 3) History import: a progress file (Download-all, GK-only or CE-only export) is read; its
+//    answer records are added to a separate attempt history WITHOUT touching the live progress
+//    (P / CP, mastery, notes, marks stay as they are). Re-importing is safe: every attempt has a
+//    key module|question|timestamp|result and is stored once.
+//
+// Attempt history = live answer logs (P.log, CP.log — one entry per submitted answer) ∪ imported
+// or trimmed records kept in IndexedDB "psc-history" (store "att"). Statistics are always
+// recomputed from that history (never from counters). Order = submission timestamp, then the
+// position in its log (answers submitted together keep their question order).
+// Not reconstructable: per-question totals that have no log entry (answers from before answer
+// logging) — reported separately, never placed in the streak sequence.
+// =====================================================================================
+const GMKEY = "psc-game:v1";
+let GM = (() => { try { const x = JSON.parse(localStorage.getItem(GMKEY) || "null"); if (x) return x; } catch (e) {} return {}; })();
+if (!GM.installedAt) GM.installedAt = Date.now();
+GM.imports = GM.imports || []; GM.ui = GM.ui || { mod: "gk", range: 90 };
+function gmSave() { try { localStorage.setItem(GMKEY, JSON.stringify(GM)); } catch (e) {} }
+gmSave();
+
+// ---------- imported / trimmed attempts (IndexedDB)
+let GH = [], GH_KEYS = new Set(), GH_READY = false, GH_DB = null;
+const GM_CACHE = {}, GM_PREV = {};
+const gmKey = (mod, q, ts, r) => mod + "|" + q + "|" + ts + "|" + r;
+function gmDb() {
+  return new Promise(res => { if (GH_DB) return res(GH_DB); try {
+    const rq = indexedDB.open("psc-history", 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore("att", { keyPath: "k" });
+    rq.onsuccess = () => { GH_DB = rq.result; res(GH_DB); }; rq.onerror = () => res(null);
+  } catch (e) { res(null); } });
+}
+async function gmLoad() {
+  const db = await gmDb();
+  if (db) await new Promise(res => { const out = []; const cur = db.transaction("att").objectStore("att").openCursor();
+    cur.onsuccess = e => { const c = e.target.result; if (c) { out.push(c.value); c.continue(); } else { GH = out; res(); } }; cur.onerror = () => res(); });
+  GH_KEYS = new Set(GH.map(x => x.k)); GH_READY = true; for (const m in GM_CACHE) delete GM_CACHE[m];
+  if (typeof route !== "undefined" && (route === "perf" || route === "ce_perf")) render();
+}
+async function gmPut(recs) {
+  const fresh = recs.filter(r => !GH_KEYS.has(r.k)); if (!fresh.length) return 0;
+  const db = await gmDb();
+  if (db) await new Promise(res => { const tx = db.transaction("att", "readwrite"), st = tx.objectStore("att"); for (const r of fresh) st.put(r); tx.oncomplete = res; tx.onerror = res; });
+  for (const r of fresh) { GH.push(r); GH_KEYS.add(r.k); } for (const m in GM_CACHE) delete GM_CACHE[m];
+  return fresh.length;
+}
+gmLoad();
+
+// ---------- the attempt history
+function gmLog(mod) { return mod === "ce" ? (typeof CP !== "undefined" && CP ? CP.log : []) : (typeof P !== "undefined" && P ? P.log : []); }
+const gmRes = (mod, l) => mod === "ce" ? (l[2] ? 1 : 0) : l[2];
+const gmSid = (mod, l) => (mod === "ce" ? l[6] : l[7]) || "";
+// called just before old answers are dropped from a live log: keep them in the history store
+function gmTrim(mod, removed) {
+  gmPut(removed.map((l, i) => ({ k: gmKey(mod, l[0], l[1], gmRes(mod, l)), mod, q: l[0], ts: l[1], r: gmRes(mod, l), c: l[3] || "", sid: gmSid(mod, l), seq: i, src: "trim" })).filter(x => x.r === 1 || x.r === 0));
+}
+function gmAttempts(mod) {
+  const log = gmLog(mod) || [], last = log.length ? log[log.length - 1] : null, sig = log.length + "|" + (last ? last[0] + last[1] : "") + "|" + GH.length;
+  const hit = GM_CACHE[mod]; if (hit && hit.sig === sig) return hit.a;
+  const a = [], seen = new Set();
+  log.forEach((l, i) => { const r = gmRes(mod, l); if (r !== 1 && r !== 0) return; const k = gmKey(mod, l[0], l[1], r); if (seen.has(k)) return; seen.add(k);
+    a.push({ k, q: l[0], ts: l[1], r, c: l[3] || "", sid: gmSid(mod, l), seq: i, src: "live" }); });
+  for (const x of GH) if (x.mod === mod && !seen.has(x.k)) { seen.add(x.k); a.push(x); }
+  a.sort((x, y) => x.ts - y.ts || (x.src === y.src ? x.seq - y.seq : 0));
+  GM_CACHE[mod] = { sig, a }; return a;
+}
+function gmRun(list) {   // the numbers from an ordered list of attempts
+  let cor = 0, cur = 0, best = 0, w = 0, worst = 0;
+  for (const x of list) { if (x.r === 1) { cor++; cur++; w = 0; if (cur > best) best = cur; } else { w++; cur = 0; if (w > worst) worst = w; } }
+  return { att: list.length, cor, wrong: list.length - cor, acc: list.length ? cor / list.length : null, cur, best, wcur: w, worst };
+}
+const gmDay = ts => typeof hDay === "function" ? hDay(ts) : dayKey(ts);
+function gmCat(mod, id) {
+  if (mod === "ce") { const q = typeof CEMAP !== "undefined" && CEMAP.get(id); return q ? ceSubjLabel(q.subject) : "Questions no longer in the bank"; }
+  const q = QMAP.get(id); return q ? subjLabel(subjOf(q.primary_category)) : "Questions no longer in the bank";
+}
+// per-question totals that have no log entry (answers from before answer logging): cannot be ordered
+function gmEarlier(mod, A) {
+  const Q = mod === "ce" ? (typeof CP !== "undefined" && CP ? CP.q : {}) : P.q, per = {};
+  for (const x of A) { const t = per[x.q] || (per[x.q] = [0, 0]); t[0]++; if (x.r === 1) t[1]++; }
+  let a = 0, c = 0; for (const [id, s] of Object.entries(Q || {})) { const n = (s && s.a) || 0, k = (s && s.c) || 0, t = per[id] || [0, 0]; if (n > t[0]) { a += n - t[0]; c += Math.max(0, k - t[1]); } }
+  return { a, c };
+}
+function gmStats(mod) { const A = gmAttempts(mod), s = gmRun(A); s.uniq = new Set(A.map(x => x.q)).size; return s; }
+
+// ---------- 1) live indicator — this session only
+function gmLive(mod) {
+  const S = mod === "ce" ? (typeof CES !== "undefined" ? CES : null) : (typeof SESSION !== "undefined" ? SESSION : null); if (!S || !S.items) return "";
+  if (!(S.cfg && S.cfg.explain === "now")) return `<span class="gm-live faint" title="In this quiz the answers are checked when you submit">checked at submit</span>`;
+  const MAP = mod === "ce" ? CEMAP : QMAP, done = S.items.filter(x => x.locked && x.chosen).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const s = gmRun(done.map(x => ({ r: x.chosen === MAP.get(x.id).answer_key ? 1 : 0 })));
+  const sid = S.id || "ce" + S.t0, p = GM_PREV[sid]; GM_PREV[sid] = { att: s.att, cur: s.cur };
+  const grew = !!(p && s.att > p.att && s.cur > p.cur), mile = grew && (s.cur === 5 || (s.cur >= 10 && s.cur % 10 === 0));
+  if (!s.att) return `<span class="gm-live faint">Accuracy — · 🔥 0</span>`;
+  const accCls = s.acc >= 0.8 ? "hi" : s.acc < 0.5 ? "lo" : "";
+  return `<span class="gm-live${mile ? " gm-mile" : ""}" title="This session: ${s.cor} correct of ${s.att} checked"><span class="gm-acc ${accCls}">${Math.round(s.acc * 100)}% accuracy</span><span class="gm-sep">|</span><span class="gm-fire${s.cur ? " on" : ""}${grew ? " gm-pop" : ""}">🔥 ${s.cur}${mile ? " in a row!" : s.cur === 1 ? " correct" : s.cur ? " in a row" : ""}</span>${s.wcur >= 2 ? `<span class="gm-sep">|</span><span class="gm-wrong">✕ ${s.wcur} wrong in a row</span>` : ""}</span>`;
+}
+
+// ---------- 2) performance dashboard
+function gmLine(mod) {   // one quiet line on the module home pages
+  try { const s = gmStats(mod); if (!s.att) return "";
+    return `<div class="gm-strip"><span>📈 <b>${Math.round(s.acc * 100)}%</b> accuracy</span><span>🔥 <b>${s.cur}</b> in a row</span><span>🏆 best <b>${s.best}</b></span><span class="faint">${s.att.toLocaleString("en-IN")} answers</span><button class="btn sm ghost" onclick="go('${mod === "ce" ? "ce_perf" : "perf"}')">Performance →</button></div>`;
+  } catch (e) { return ""; }
+}
+function gmWrap(r, html) { try { if (r === "dash") return gmLine("gk") + html; if (r === "ce_dash") return gmLine("ce") + html; } catch (e) {} return html; }
+const GM_C = "#2e6fd1", GM_W = "#e0892f";   // correct / incorrect (blue/orange: colour-blind safe, validated)
+const gmN = n => Number(n).toLocaleString("en-IN"), gmP = v => v == null ? "—" : (Math.round(v * 1000) / 10) + "%";
+function gmTip(e, html) { const t = document.getElementById("gm-tip"); if (!t) return; if (!html) { t.style.display = "none"; return; } t.innerHTML = html; t.style.display = "block";
+  const x = Math.min(window.innerWidth - t.offsetWidth - 8, e.clientX + 14), y = e.clientY - t.offsetHeight - 10; t.style.left = x + "px"; t.style.top = Math.max(8, y) + "px"; }
+function gmDaily(A, days) {
+  const now = Date.now(), map = new Map();
+  for (const x of A) { const d = gmDay(x.ts); const t = map.get(d) || [0, 0]; x.r === 1 ? t[0]++ : t[1]++; map.set(d, t); }
+  let n = days; if (!n) { const first = A.length ? A[0].ts : now; n = Math.min(1500, Math.ceil((now - first) / DAY) + 1); }
+  const out = []; for (let i = n - 1; i >= 0; i--) { const d = gmDay(now - i * DAY); const t = map.get(d) || [0, 0]; out.push({ d, c: t[0], w: t[1] }); }
+  if (n <= 120) return out;
+  const wk = []; for (let i = 0; i < out.length; i += 7) { const g = out.slice(i, i + 7); wk.push({ d: g[0].d, c: g.reduce((a, r) => a + r.c, 0), w: g.reduce((a, r) => a + r.w, 0), week: g.length }); }   // long ranges: one bar per week
+  return wk;
+}
+function gmBarsSvg(rows) {
+  const W = 760, H = 200, L = 36, B = 24, T = 8, mx = Math.max(10, ...rows.map(r => r.c + r.w)), bw = (W - L - 4) / rows.length, y = v => H - B - v * (H - B - T) / mx;
+  const ticks = [0, Math.round(mx / 2), mx], lab = rows.length <= 31 ? 7 : rows.length <= 60 ? 8 : 13;
+  return `<svg class="gm-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Answers per day">
+    ${ticks.map(t => `<line x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}" class="gm-grid"/><text x="${L - 6}" y="${y(t) + 4}" class="gm-ax" text-anchor="end">${t}</text>`).join("")}
+    ${rows.map((r, i) => { const x = L + i * bw + 1, w = Math.max(1, bw - 2), hc = (H - B - T) * r.c / mx, hw = (H - B - T) * r.w / mx, tip = `<b>${r.week ? "Week from " : ""}${r.d}</b><br>${r.c} correct · ${r.w} incorrect${r.c + r.w ? ` · ${Math.round(100 * r.c / (r.c + r.w))}%` : ""}`;
+      return `<g onmousemove="gmTip(event,'${tip}')" onmouseleave="gmTip(event)"><rect x="${x}" y="${T}" width="${Math.max(bw, 3)}" height="${H - B - T}" fill="transparent"/>${r.c ? `<rect x="${x}" y="${H - B - hc}" width="${w}" height="${hc}" fill="${GM_C}" rx="${w > 6 ? 2 : 0}"/>` : ""}${r.w ? `<rect x="${x}" y="${H - B - hc - hw - (r.c ? 1 : 0)}" width="${w}" height="${hw}" fill="${GM_W}" rx="${w > 6 ? 2 : 0}"/>` : ""}</g>`; }).join("")}
+    ${rows.map((r, i) => i % lab === 0 || (i === rows.length - 1 && i % lab > lab / 2) ? `<text x="${L + i * bw + bw / 2}" y="${H - 6}" class="gm-ax" text-anchor="middle">${r.d.slice(5)}</text>` : "").join("")}</svg>`;
+}
+function gmTrend(A) {   // weekly accuracy, weeks with at least 10 answers
+  const wk = ts => { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+  const m = new Map(); for (const x of A) { const k = wk(x.ts); const t = m.get(k) || [0, 0]; t[1]++; if (x.r === 1) t[0]++; m.set(k, t); }
+  const pts = [...m].sort((a, b) => a[0] - b[0]).filter(([, t]) => t[1] >= 10).slice(-26).map(([k, t]) => ({ k, acc: t[0] / t[1], n: t[1] }));
+  if (pts.length < 2) return `<div class="empty" style="padding:18px">The trend appears after two weeks with at least 10 answers each.</div>`;
+  const W = 760, H = 190, L = 40, B = 24, T = 10, x = i => L + 10 + i * (W - L - 20) / (pts.length - 1), y = v => T + (1 - v) * (H - B - T);
+  return `<svg class="gm-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly accuracy">
+    ${[0, 0.5, 1].map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" class="gm-grid"/><text x="${L - 6}" y="${y(v) + 4}" class="gm-ax" text-anchor="end">${v * 100}%</text>`).join("")}
+    <polyline fill="none" stroke="${GM_C}" stroke-width="2" stroke-linejoin="round" points="${pts.map((p, i) => x(i).toFixed(1) + "," + y(p.acc).toFixed(1)).join(" ")}"/>
+    ${pts.map((p, i) => `<g onmousemove="gmTip(event,'<b>Week of ${fdate(p.k)}</b><br>${Math.round(p.acc * 100)}% of ${p.n} answers')" onmouseleave="gmTip(event)"><circle cx="${x(i)}" cy="${y(p.acc)}" r="12" fill="transparent"/><circle cx="${x(i)}" cy="${y(p.acc)}" r="4" fill="${GM_C}" stroke="var(--surface,#fff)" stroke-width="2"/></g>`).join("")}
+    ${pts.map((p, i) => i === 0 || i === pts.length - 1 || i % 4 === 0 ? `<text x="${x(i)}" y="${H - 6}" class="gm-ax" text-anchor="middle">${new Date(p.k).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</text>` : "").join("")}
+    <text x="${x(pts.length - 1) - 8}" y="${y(pts[pts.length - 1].acc) - 10}" class="gm-lab" text-anchor="end">${Math.round(pts[pts.length - 1].acc * 100)}%</text></svg>`;
+}
+function vPerf() {
+  const mod = route === "ce_perf" ? "ce" : "gk", A = gmAttempts(mod), s = gmRun(A), E = gmEarlier(mod, A);
+  const hist = A.filter(x => x.ts < GM.installedAt), fut = A.filter(x => x.ts >= GM.installedAt), imp = A.filter(x => x.src === "import").length;
+  const H = gmRun(hist), F = gmRun(fut);
+  const totImp = GM.imports.length ? (GM.imports[GM.imports.length - 1].tot || {})[mod] || 0 : 0;   // from the latest imported file
+  let ties = 0; for (let i = 1; i < A.length; i++) if (A[i].ts === A[i - 1].ts) ties++;
+  const cm = new Map(); for (const x of A) { const c = gmCat(mod, x.q); const t = cm.get(c) || [0, 0]; t[0]++; if (x.r === 1) t[1]++; cm.set(c, t); }
+  const cats = [...cm].sort((a, b) => b[1][0] - a[1][0]);
+  const range = GM.ui.range ?? 90, daily = gmDaily(A, range), active = daily.filter(r => r.c + r.w);
+  const cell = (v, l, cls) => `<div class="gm-cell ${cls || ""}"><b>${v}</b><span>${l}</span></div>`;
+  const tab = (k, l) => `<button class="${mod === k ? "on" : ""}" onclick="go('${k === "ce" ? "ce_perf" : "perf"}')">${l}</button>`;
+  return `<div id="gm-tip" class="gm-tip"></div>
+  <div class="spread"><div><h1>Performance</h1><p class="sub">Every answer you have submitted — your earlier history and everything from now on. Skipped questions are not counted.</p></div>
+    ${typeof CP !== "undefined" ? `<div class="seg">${tab("gk", "General Knowledge")}${tab("ce", "Computer Engineer")}</div>` : ""}</div>
+  ${!GH_READY ? `<div class="banner info">Loading imported history…</div>` : ""}
+  <section class="block"><div class="gm-cells">
+    ${cell(gmN(s.att), "attempted")}${cell(gmN(s.cor), "correct")}${cell(gmN(s.wrong), "incorrect")}${cell(gmP(s.acc), "accuracy", "acc")}
+    ${cell("🔥 " + s.cur, "current correct streak")}${cell("🏆 " + s.best, "best correct streak")}${cell(s.wcur, "current incorrect streak")}${cell(s.worst, "longest incorrect streak")}</div>
+    <div class="gm-split"><div><b>Historical</b> <span class="faint">(before ${fdate(GM.installedAt)})</span><br>${gmN(H.att)} answers · ${gmP(H.acc)} · best streak ${H.best}</div>
+      <div><b>Tracked since then</b><br>${gmN(F.att)} answers · ${gmP(F.acc)} · best streak ${F.best}</div>
+      <div><b>From imported files</b><br>${gmN(imp)} answers that were not in this browser</div></div>
+    ${E.a || ties || totImp ? `<div class="gm-note">${totImp ? `<div>The last imported file also holds <b>${gmN(totImp)} answers</b> that exist only as per-question totals, with no time or order. They can't be placed in the streak sequence and are not counted here.</div>` : ""}${E.a ? `<div><b>${gmN(E.a)} earlier answers</b> exist only as per-question totals (${gmN(E.c)} correct) with no time or order. They can't be placed in the streak sequence, so they are left out of the numbers above. Including them, accuracy would be <b>${gmP((s.cor + E.c) / (s.att + E.a))}</b> over ${gmN(s.att + E.a)} answers.</div>` : ""}${ties ? `<div>${gmN(ties)} answer${ties === 1 ? "" : "s"} share${ties === 1 ? "s" : ""} a timestamp with the one before (submitted together at the end of a quiz); they are kept in the order the quiz listed them.</div>` : ""}</div>` : ""}</section>
+  <section class="block"><div class="spread"><h2 style="margin:0">Daily practice</h2><div class="seg">${[[30, "30 days"], [90, "90 days"], [365, "1 year"], [0, "All"]].map(([v, l]) => `<button class="${range === v ? "on" : ""}" onclick="GM.ui.range=${v};gmSave();render()">${l}</button>`).join("")}</div></div>
+    <div class="gm-legend"><span><i style="background:${GM_C}"></i>Correct</span><span><i style="background:${GM_W}"></i>Incorrect</span><span class="faint">${daily.some(r => r.week) ? "one bar per week · " : ""}${active.length} active ${daily.some(r => r.week) ? "week" : "day"}${active.length === 1 ? "" : "s"} in this range · ${gmN(active.reduce((a, r) => a + r.c + r.w, 0))} answers</span></div>
+    ${gmBarsSvg(daily)}
+    <details class="gm-det"><summary>Show as a table</summary><div class="tw"><table><tr><th>Day</th><th class="n">Correct</th><th class="n">Incorrect</th><th class="n">Accuracy</th></tr>${active.slice().reverse().map(r => `<tr><td>${r.d}</td><td class="n">${r.c}</td><td class="n">${r.w}</td><td class="n">${Math.round(100 * r.c / (r.c + r.w))}%</td></tr>`).join("") || `<tr><td colspan="4" class="faint">No answers in this range.</td></tr>`}</table></div></details></section>
+  <div class="grid2"><section class="block"><h2>Accuracy trend <span class="faint" style="font-size:14px;font-weight:400">· by week</span></h2>${gmTrend(A)}</section>
+  <section class="block"><h2>By category</h2><div class="gm-cats">${cats.map(([c, t]) => `<div class="gm-cat" title="${esc(c)}: ${t[1]} correct of ${t[0]}"><span class="gm-cn">${esc(c)}</span><span class="gm-cb"><i style="width:${(100 * t[1] / t[0]).toFixed(1)}%"></i></span><b>${Math.round(100 * t[1] / t[0])}%</b><span class="faint gm-cc">${gmN(t[0])}</span></div>`).join("") || `<div class="empty">No answers yet.</div>`}</div></section></div>
+  <section class="block"><h2>Import earlier history</h2>
+    <p class="muted" style="margin-top:0">Add the answers from a progress file (“Download all progress”, or an older General Knowledge / Computer Engineer export), for example from another browser or device. Only the answer history is read; your current progress, mastery, notes and marks are not changed. Answers already counted are recognised and skipped, so you can import an updated file again later.</p>
+    <label class="btn">Choose progress file…<input type="file" accept=".json,application/json" style="display:none" onchange="gmImport(this.files[0]);this.value=''"></label>
+    ${GM.imports.length ? `<div class="tw" style="margin-top:12px"><table><tr><th>Imported</th><th>File</th><th class="n">Answers found</th><th class="n">New</th><th class="n">Already counted</th></tr>${GM.imports.slice().reverse().map(x => `<tr><td>${fdate(x.at)}</td><td>${esc(x.file)}</td><td class="n">${gmN(x.found)}</td><td class="n">${gmN(x.added)}</td><td class="n">${gmN(x.dup)}</td></tr>`).join("")}</table></div>` : ""}</section>`;
+}
+// ---------- 3) history import
+function gmParse(X) {   // → {gk:{log,q}, ce:{log,q}} from any of the app's progress files
+  const out = {};
+  if (X && X.format === "psc-progress-all") { if (X.gk && Array.isArray(X.gk.log)) out.gk = X.gk; if (X.ce && Array.isArray(X.ce.log)) out.ce = X.ce; }
+  else if (X && X.module === "computer_engineer" && Array.isArray(X.log)) out.ce = X;
+  else if (X && Array.isArray(X.log) && X.q) out.gk = X;
+  if (X && X.history && Array.isArray(X.history.att)) out.extra = X.history.att;
+  return out;
+}
+async function gmImport(file) {
+  if (!file) return; let X; try { X = JSON.parse(await file.text()); } catch (e) { toast("That file is not valid JSON."); return; }
+  const F = gmParse(X); if (!F.gk && !F.ce && !F.extra) { toast("No answer history found in that file."); return; }
+  if (!GH_READY) await gmLoad();
+  const rep = []; let found = 0, added = 0, dup = 0;
+  for (const mod of ["gk", "ce"]) {
+    const src = F[mod]; if (!src) continue;
+    const have = new Set(gmAttempts(mod).map(x => x.k)), recs = []; let skipped = 0, bad = 0, n = 0, d = 0, t0 = Infinity, t1 = 0, ties = 0, prev = null;
+    src.log.forEach((l, i) => {
+      if (!Array.isArray(l) || typeof l[0] !== "string" || typeof l[1] !== "number") { bad++; return; }
+      const r = gmRes(mod, l); if (r !== 1 && r !== 0) { skipped++; return; }
+      n++; if (prev === l[1]) ties++; prev = l[1]; t0 = Math.min(t0, l[1]); t1 = Math.max(t1, l[1]);
+      const k = gmKey(mod, l[0], l[1], r); if (have.has(k)) { d++; return; }
+      have.add(k); recs.push({ k, mod, q: l[0], ts: l[1], r, c: l[3] || "", sid: gmSid(mod, l), seq: i, src: "import", file: file.name });
+    });
+    const a = await gmPut(recs);
+    let tot = 0; const per = {}; for (const l of src.log) if (Array.isArray(l)) { const r = gmRes(mod, l); if (r === 1 || r === 0) per[l[0]] = (per[l[0]] || 0) + 1; }
+    for (const [id, s] of Object.entries(src.q || {})) { const k = (s && s.a) || 0; if (k > (per[id] || 0)) tot += k - (per[id] || 0); }
+    found += n; added += a; dup += d;
+    rep.push({ mod, n, a, d, skipped, bad, ties, tot, t0, t1 });
+  }
+  if (F.extra) { const ok = F.extra.filter(r => r && r.k && (r.mod === "gk" || r.mod === "ce") && !gmAttempts(r.mod).some(x => x.k === r.k));
+    const a = await gmPut(ok.map(r => ({ ...r, src: "import", file: file.name }))); added += a; found += F.extra.length; dup += F.extra.length - a; }
+  GM.imports.push({ at: Date.now(), file: file.name, found, added, dup, tot: Object.fromEntries(rep.map(r => [r.mod, r.tot])) }); gmSave();
+  const name = m => m === "ce" ? "Computer Engineer" : "General Knowledge";
+  modal(`<h2>History imported</h2>
+    ${rep.map(r => `<h3 style="margin:14px 0 6px">${name(r.mod)}</h3><ul style="margin:0;padding-left:20px">
+      <li><b>${gmN(r.n)}</b> submitted answers found${r.n ? ` (${fdate(r.t0)} – ${fdate(r.t1)})` : ""}</li>
+      <li><b>${gmN(r.a)}</b> new — added to your performance history</li><li>${gmN(r.d)} already counted — skipped</li>
+      ${r.skipped ? `<li>${gmN(r.skipped)} skipped / unattempted entries — not answers, not counted</li>` : ""}${r.bad ? `<li>${gmN(r.bad)} unreadable entries ignored</li>` : ""}
+      ${r.ties ? `<li>${gmN(r.ties)} answers share a timestamp (submitted together); their order is the quiz order</li>` : ""}
+      ${r.tot ? `<li class="faint">${gmN(r.tot)} answers exist only as per-question totals in that file (no time or order). They cannot be placed in the streak sequence and were not imported.</li>` : ""}</ul>`).join("")}
+    <p class="faint" style="margin-top:12px">Your current progress, mastery, notes and marks were not changed. Importing the same or an updated file again only adds answers that are not already counted.</p>
+    <div class="row" style="margin-top:14px"><button class="btn pri" onclick="closeModal();render()">See performance</button></div>`);
+  render();
+}
+function gmExport() { return { att: GH.map(({ k, mod, q, ts, r, c, sid, seq, src, file }) => ({ k, mod, q, ts, r, c, sid, seq, src, file })) }; }
+async function gmMerge(X) { if (X && Array.isArray(X.att)) { if (!GH_READY) await gmLoad(); await gmPut(X.att.filter(r => r && r.k && (r.mod === "gk" || r.mod === "ce"))); } }
+(function gmCss() {
+  const st = document.createElement("style"); st.textContent = `
+  .gm-live{display:inline-flex;align-items:center;gap:8px;margin-left:12px;font-size:14px;color:var(--ink2);white-space:nowrap;padding:2px 10px;border-radius:999px;background:var(--soft)}
+  .gm-live .gm-sep{color:var(--line2)} .gm-acc.hi{color:var(--ok)} .gm-acc.lo{color:var(--bad)} .gm-fire.on{color:#a35a00;font-weight:600} .gm-wrong{color:var(--bad)}
+  .gm-pop{display:inline-block;animation:gmPop .45s ease} .gm-mile{background:#fff1d6;animation:gmMile 2.2s ease}
+  @keyframes gmPop{0%{transform:scale(1)}40%{transform:scale(1.12)}100%{transform:scale(1)}}
+  @keyframes gmMile{0%{box-shadow:0 0 0 0 rgba(224,137,47,.45)}60%{box-shadow:0 0 0 8px rgba(224,137,47,0)}100%{box-shadow:0 0 0 0 rgba(224,137,47,0)}}
+  .gm-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:10px 16px;margin-bottom:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);font-size:15px}.gm-strip .btn{margin-left:auto}
+  .gm-cells{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .gm-cell{padding:12px 16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px}.gm-cell:nth-child(4n){border-right:0}.gm-cell:nth-child(n+5){border-bottom:0}
+  .gm-cell b{font-size:26px;font-variant-numeric:tabular-nums;color:var(--ink)}.gm-cell span{font-size:13px;color:var(--ink3)}.gm-cell.acc b{color:var(--accent)}
+  .gm-split{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px;font-size:15px}
+  .gm-note{margin-top:12px;padding:10px 14px;background:var(--warn-soft);border-radius:8px;font-size:14px;display:flex;flex-direction:column;gap:6px}
+  .gm-svg{width:100%;height:auto;display:block;margin-top:8px}.gm-grid{stroke:var(--line);stroke-width:1}.gm-ax{font-size:11px;fill:var(--ink3)}.gm-lab{font-size:12px;fill:var(--ink2);font-weight:600}
+  .gm-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font-size:13px;align-items:center}.gm-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .gm-tip{position:fixed;display:none;z-index:50;pointer-events:none;background:var(--ink);color:#fff;font-size:13px;padding:6px 9px;border-radius:6px;line-height:1.4}
+  .gm-det{margin-top:8px}.gm-det summary{cursor:pointer;color:var(--accent);font-size:14px}
+  .gm-cats{display:flex;flex-direction:column;gap:7px;max-height:420px;overflow:auto}
+  .gm-cat{display:grid;grid-template-columns:minmax(110px,1.3fr) 2fr 44px 54px;gap:10px;align-items:center;font-size:14px}.gm-cn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gm-cb{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.gm-cb i{display:block;height:100%;background:${GM_C};border-radius:4px}.gm-cat b{text-align:right;font-variant-numeric:tabular-nums}.gm-cc{text-align:right;font-size:12px}
+  @media (max-width:720px){.gm-cells{grid-template-columns:repeat(2,1fr)}.gm-cell:nth-child(4n){border-right:1px solid var(--line)}.gm-cell:nth-child(2n){border-right:0}.gm-cell:nth-child(n+5){border-bottom:1px solid var(--line)}.gm-cell:nth-child(n+7){border-bottom:0}
+    .gm-split{grid-template-columns:1fr}.gm-live{margin:6px 0 0;font-size:13px}.gm-strip .btn{margin-left:0}}
+  @media (prefers-reduced-motion:reduce){.gm-pop,.gm-mile{animation:none!important}}`;
+  document.head.appendChild(st);
+})();
 
 render();
 </script>
